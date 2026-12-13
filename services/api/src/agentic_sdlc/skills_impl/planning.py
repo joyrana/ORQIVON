@@ -100,3 +100,26 @@ class DependencyAnalysis(SkillImplementation):
 
     def run(self, strategy: str, inputs: dict[str, Any], ctx: SkillContext) -> dict[str, Any]:
         return planning.analyze_dependencies(inputs["stories"], inputs["dependencies"])
+
+
+class ChangeImpact(SkillImplementation):
+    """What a change to one artifact would touch, from the knowledge graph (ADR-0007)."""
+
+    strategies: ClassVar[set[str]] = {"heuristic"}
+
+    def run(self, strategy: str, inputs: dict[str, Any], ctx: SkillContext) -> dict[str, Any]:
+        result = ctx.tools.call("knowledge.impact", ref=inputs["ref"])
+        start = result["start"]
+        out: dict[str, Any] = {
+            "target": {k: start.get(k) for k in ("iri", "type", "key", "title")},
+            "affected_count": result["count"],
+            "by_type": result["by_type"],
+            "affected": [
+                {k: r.get(k) for k in ("iri", "type", "key", "title", "status", "depth", "via")}
+                for r in result["results"]
+            ],
+            "truncated": result["truncated"],
+        }
+        if inputs.get("include_gaps"):
+            out["gaps_summary"] = ctx.tools.call("knowledge.gaps")["summary"]
+        return out

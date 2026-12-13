@@ -28,6 +28,7 @@ from agentic_sdlc.orm.identity import (
     User,
 )
 from agentic_sdlc.orm.integrations import ExternalLink
+from agentic_sdlc.orm.knowledge import KnowledgeSyncState
 from agentic_sdlc.orm.projects import Project, ProjectRepository
 from agentic_sdlc.orm.quality import (
     CodeChange,
@@ -76,6 +77,7 @@ __all__ = [
     "ExternalIdentity",
     "ExternalLink",
     "ImplementationPlan",
+    "KnowledgeSyncState",
     "Membership",
     "ModelRegistryEntry",
     "OidcLoginState",

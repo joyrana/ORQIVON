@@ -50,7 +50,7 @@ agentic-sdlc = "agentic_sdlc.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-agentic_sdlc = ["py.typed", "config/*.yaml"]
+agentic_sdlc = ["py.typed", "config/*.yaml", "knowledge/ontology/*.ttl"]
 
 [tool.ruff]
 line-length = 110
