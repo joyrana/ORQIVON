@@ -275,6 +275,22 @@ def test_rbac(client: TestClient, records) -> None:  # type: ignore[no-untyped-d
     assert client.post(f"{base}/sync", headers=H("owner")).json() == {"status": "disabled"}
 
 
+def test_manual_sync_is_queued_and_audited(client: TestClient, records, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(get_settings(), "knowledge_backend", "trustgraph")
+    pid = str(records["pid"])
+    assert client.post(f"/api/v1/projects/{pid}/knowledge/sync", headers=H("owner")).json() == {
+        "status": "queued"
+    }
+    with session_scope() as db:
+        assert db.scalars(
+            select(WorkflowJob).where(
+                WorkflowJob.kind == "knowledge.sync", WorkflowJob.payload["project_id"].astext == pid
+            )
+        ).first()
+    log = client.get(f"/api/v1/projects/{pid}/audit", headers=H("owner")).json()
+    assert "knowledge.sync_requested" in json.dumps(log)
+
+
 # ---------------------------------------------------------------- sync to TrustGraph
 
 
