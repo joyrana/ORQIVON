@@ -18,7 +18,9 @@ class Project(IdMixin, TimestampMixin, Base):
     goals: Mapped[str] = mapped_column(Text, default="")
     constraints: Mapped[dict[str, Any]] = mapped_column(default=dict)  # tech/security constraints
     environments: Mapped[list[Any]] = mapped_column(default=lambda: ["development", "staging"])
-    limits: Mapped[dict[str, Any]] = mapped_column(default=dict)  # per-project workflow limit overrides
+    limits: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # Domain packs (knowledge/domains) the project draws on, e.g. ["equities"].
+    domains: Mapped[list[Any]] = mapped_column(default=list)  # per-project workflow limit overrides
     # Security scanning policy and analysers: see agentic_sdlc.security.
     security_config: Mapped[dict[str, Any]] = mapped_column(default=dict)
     # Which declared work-tool connections this project uses: see agentic_sdlc.integrations.

@@ -48,6 +48,7 @@ def create_project(body: ProjectCreate, db: DB, principal: CurrentPrincipal) -> 
         description=body.description,
         goals=body.goals,
         constraints=body.constraints,
+        domains=body.domains,
     )
     db.commit()
     return project

@@ -1,0 +1,647 @@
+# Cash equities domain pack for ORQIVON (docs/operations/knowledge-graph.md#domain-packs).
+#
+# Written for ORQIVON from public, general market knowledge and the public sources cited on each
+# fact. It contains no firm's internal procedures. It is reference material for business analysts
+# and agents, not legal or regulatory advice: rules change, so every fact carries a jurisdiction, a
+# source and an as_of date, and must be checked before it is relied on.
+#
+# concepts: stable terminology (SKOS concepts). checklist: questions a business analyst should get
+#   answered when a document touches the concept; the BA agent uses them to raise open questions.
+# facts: jurisdiction-specific, dated rules with a public source.
+
+id: equities
+version: 1.0.0
+title: Cash equities
+description: >-
+  Order handling, execution, market structure, post-trade, reference data, corporate actions,
+  short selling and the main US, EU/UK and India rules that shape equities trading systems.
+as_of: "2026-12-15"
+
+concepts:
+  # ---------------------------------------------------------------- orders
+  - id: order
+    label: Order
+    alt: [client order, parent order]
+    definition: >-
+      An instruction to buy or sell a quantity of an instrument on stated terms (side, quantity,
+      order type, price, time in force, account, venue or routing instructions).
+    related: [order-type, time-in-force, side, order-lifecycle, execution]
+    checklist:
+      - Which order types and time-in-force values must be supported, and per which market?
+      - Who can enter, amend and cancel orders, and through which channels (UI, FIX, API)?
+      - What pre-trade risk checks apply before an order leaves the firm?
+      - Which order and execution events must be audited and reported, and how long are they kept?
+  - id: child-order
+    label: Child order
+    alt: [child orders, order slice]
+    definition: >-
+      An order created by splitting a parent order (by an algorithm, a trader or a smart order
+      router) and sent to a venue or broker; fills on child orders roll up to the parent.
+    broader: [order]
+    related: [algorithmic-trading, smart-order-routing]
+  - id: side
+    label: Side
+    alt: [buy, sell, sell short, short sell, sell short exempt]
+    definition: >-
+      The direction of an order: buy, sell (long), sell short, or sell short exempt. Short sales
+      are marked as such and carry extra obligations such as a locate.
+    related: [short-selling, order]
+  - id: order-type
+    label: Order type
+    definition: >-
+      How an order is priced and triggered: market, limit, stop, stop-limit, pegged, market-on-close,
+      limit-on-close, iceberg and others. Venues support different sets.
+    related: [order]
+    checklist:
+      - Which order types does each target venue accept, and how are unsupported ones handled?
+  - id: market-order
+    label: Market order
+    definition: An order to trade immediately at the best available price, with no price limit.
+    broader: [order-type]
+    checklist:
+      - Is there a price collar or protection against market orders walking the book?
+  - id: limit-order
+    label: Limit order
+    definition: >-
+      An order to buy at or below, or sell at or above, a stated limit price. Unfilled quantity can
+      rest on the order book.
+    broader: [order-type]
+  - id: stop-order
+    label: Stop order
+    alt: [stop-loss order, stop-limit order]
+    definition: >-
+      An order that becomes active only when a trigger price is reached; it then behaves as a
+      market order (stop) or a limit order (stop-limit).
+    broader: [order-type]
+    checklist:
+      - Which price triggers the stop (last trade, bid/offer), and is the stop held by the venue or by the firm?
+  - id: pegged-order
+    label: Pegged order
+    alt: [midpoint peg, primary peg]
+    definition: >-
+      An order whose price follows a reference such as the best bid, best offer or midpoint, with
+      an optional offset.
+    broader: [order-type]
+  - id: iceberg-order
+    label: Iceberg order
+    alt: [reserve order, hidden quantity]
+    definition: >-
+      An order that displays only part of its quantity on the book and replenishes the displayed
+      part as it fills.
+    broader: [order-type]
+  - id: auction-order
+    label: Auction order
+    alt: [market-on-close, limit-on-close, market-on-open, MOC, LOC, MOO]
+    definition: An order that participates only in an opening, closing or intraday auction.
+    broader: [order-type]
+    related: [auction]
+    checklist:
+      - What are each venue's cut-off times for entering and cancelling auction orders?
+  - id: time-in-force
+    label: Time in force
+    alt: [TIF, DAY, GTC, IOC, FOK, GTD]
+    definition: >-
+      How long an order stays active: DAY (until the session ends), GTC (good till cancelled),
+      GTD (good till date), IOC (immediate or cancel: fill what is possible now, cancel the rest),
+      FOK (fill or kill: fill completely now or cancel), and session-specific values such as at the
+      opening or at the close.
+    related: [order]
+    checklist:
+      - What happens to GTC/GTD orders across corporate actions, halts and venue outages?
+      - Are partial fills allowed for each time-in-force?
+  - id: order-lifecycle
+    label: Order lifecycle
+    alt: [order status, order state]
+    definition: >-
+      The states an order moves through: pending new, new (acknowledged), partially filled, filled,
+      pending cancel, cancelled, pending replace, replaced, rejected, expired, done for day. In FIX
+      these are reported in execution reports (OrdStatus, ExecType).
+    related: [order, fix-protocol, execution]
+    checklist:
+      - Which state transitions are allowed, and what does the user see for each?
+      - How are late fills after a cancel request, and busted or corrected trades, handled?
+  - id: amend
+    label: Amend
+    alt: [cancel/replace, modify order]
+    definition: >-
+      A change to a live order's quantity, price or other terms. Most venues implement it as
+      cancel/replace, and some changes lose time priority on the book.
+    broader: [order-lifecycle]
+
+  # ---------------------------------------------------------------- execution
+  - id: execution
+    label: Execution
+    alt: [fill, trade, partial fill]
+    definition: >-
+      A trade resulting from an order, with executed quantity, price, venue, time and identifiers.
+      An order can have many executions (partial fills).
+    related: [order, average-price, trade-reporting]
+  - id: average-price
+    label: Average price
+    alt: [average fill price, avg px]
+    definition: The quantity-weighted average of an order's execution prices.
+    broader: [execution]
+    checklist:
+      - To how many decimal places are average prices calculated and shown, and how are they rounded?
+  - id: best-execution
+    label: Best execution
+    alt: [best ex]
+    definition: >-
+      The obligation to take sufficient steps to obtain the best possible result for a client,
+      considering price, costs, speed, likelihood of execution and settlement, size and nature.
+    related: [smart-order-routing, transaction-cost-analysis]
+    checklist:
+      - Which execution factors are prioritised for each client type, and how is it evidenced?
+  - id: smart-order-routing
+    label: Smart order routing
+    alt: [SOR, order router]
+    definition: >-
+      Logic that decides where and how to send orders or child orders across venues based on price,
+      liquidity, fees and rules such as order protection.
+    related: [best-execution, venue, child-order]
+  - id: algorithmic-trading
+    label: Algorithmic trading
+    alt: [algo, execution algorithm, VWAP, TWAP, POV, implementation shortfall]
+    definition: >-
+      Computer-driven execution that decides order parameters with limited or no human
+      intervention. Common strategies: VWAP and TWAP (track volume- or time-weighted benchmarks),
+      POV (participate at a percentage of volume) and implementation shortfall (minimise cost
+      against the arrival price).
+    related: [child-order, transaction-cost-analysis, pre-trade-risk-controls]
+    checklist:
+      - Which algorithms and parameters are offered, with which limits, and how are they tested and approved?
+      - Is there a kill switch, and who may use it?
+  - id: direct-market-access
+    label: Direct market access
+    alt: [DMA, sponsored access]
+    definition: >-
+      Arrangements where a client's orders reach a venue through a broker's membership with
+      little or no manual handling; the broker remains responsible for risk controls.
+    related: [pre-trade-risk-controls, venue]
+  - id: transaction-cost-analysis
+    label: Transaction cost analysis
+    alt: [TCA, slippage, arrival price]
+    definition: >-
+      Measuring execution quality against benchmarks such as arrival price, VWAP or the close, to
+      evidence best execution and improve strategies.
+    related: [best-execution, algorithmic-trading]
+  - id: pre-trade-risk-controls
+    label: Pre-trade risk controls
+    alt: [risk checks, fat finger check, price collar, credit limit, kill switch]
+    definition: >-
+      Checks applied before an order reaches a venue: maximum order size and value, price
+      deviation from a reference, credit and capital limits, restricted lists, duplicate order
+      detection, message-rate limits and kill switches.
+    related: [order, direct-market-access]
+    checklist:
+      - Which limits apply per client, account, trader, instrument and venue, and who sets them?
+      - Can a check be overridden, by whom, and is the override recorded?
+
+  # ---------------------------------------------------------------- market structure
+  - id: venue
+    label: Trading venue
+    alt: [exchange, regulated market, MTF, ATS, alternative trading system, multilateral trading facility]
+    definition: >-
+      A place where orders are matched: exchanges (regulated markets) and other venues such as
+      alternative trading systems (US) or multilateral trading facilities (EU/UK). Each has its own
+      rules, sessions, order types, fees and identifiers.
+    related: [order-book, auction, market-identifier-code, dark-pool]
+  - id: dark-pool
+    label: Dark pool
+    alt: [non-displayed venue, dark venue]
+    definition: A venue that does not display orders before execution; trades are published afterwards.
+    broader: [venue]
+  - id: systematic-internaliser
+    label: Systematic internaliser
+    alt: [SI, internalisation, single-dealer platform]
+    definition: >-
+      (EU/UK) An investment firm that deals on its own account by executing client orders outside a
+      trading venue on an organised, frequent, systematic and substantial basis.
+    related: [venue, best-execution]
+  - id: order-book
+    label: Order book
+    alt: [limit order book, depth, level 2]
+    definition: >-
+      The set of resting buy and sell orders on a venue, usually ranked by price and then time
+      (price-time priority).
+    related: [best-bid-offer, venue]
+  - id: best-bid-offer
+    label: Best bid and offer
+    alt: [BBO, NBBO, touch, spread, bid-ask spread, inside market]
+    definition: >-
+      The highest bid and lowest offer for an instrument; the spread is the difference. In the US
+      the national best bid and offer (NBBO) is the best across protected quotations.
+    related: [order-book, order-protection]
+  - id: tick-size
+    label: Tick size
+    alt: [minimum price increment, price increment]
+    definition: The smallest allowed price step for quoting or trading an instrument on a venue.
+    related: [order-book]
+    checklist:
+      - Are tick sizes held as reference data that can change per instrument over time?
+  - id: lot-size
+    label: Lot size
+    alt: [round lot, odd lot, board lot, market lot]
+    definition: >-
+      The standard trading unit. Orders below it (odd lots) may be handled differently or not
+      accepted, depending on the market.
+    checklist:
+      - Are odd lots allowed, and are lot sizes held per instrument as reference data?
+  - id: trading-session
+    label: Trading session
+    alt: [market hours, pre-open, continuous trading, post-close, extended hours]
+    definition: >-
+      The phases of a trading day, such as pre-open, opening auction, continuous trading, closing
+      auction and extended hours. They differ by venue and change on holidays and half days.
+    related: [auction, trading-halt]
+    checklist:
+      - Which venue calendars, holidays and half days must the system know, and where do they come from?
+  - id: auction
+    label: Auction
+    alt: [opening auction, closing auction, call auction, uncrossing]
+    definition: >-
+      A period in which orders are collected without matching and then executed at a single price
+      that maximises executable volume. Closing auction prices often set official closing prices.
+    related: [auction-order, trading-session]
+  - id: market-maker
+    label: Market maker
+    alt: [liquidity provider, designated market maker, specialist]
+    definition: >-
+      A firm that continuously quotes buy and sell prices in an instrument, often with obligations
+      and benefits set by the venue.
+    related: [best-bid-offer]
+  - id: trading-halt
+    label: Trading halt
+    alt: [circuit breaker, trading pause, volatility interruption, price band, limit up limit down, LULD]
+    definition: >-
+      A stop or pause in trading for one instrument or the whole market, triggered by volatility,
+      news or regulatory action. Includes single-stock price bands and market-wide circuit breakers.
+    related: [trading-session]
+    checklist:
+      - What happens to resting and new orders during a halt, and how does trading resume?
+  - id: order-protection
+    label: Order protection
+    alt: [trade-through, Rule 611, protected quotation]
+    definition: >-
+      (US) The requirement that trading centres prevent trade-throughs of protected quotations,
+      i.e. executions at prices worse than the best displayed prices on other venues.
+    related: [best-bid-offer, smart-order-routing]
+
+  # ---------------------------------------------------------------- instruments and reference data
+  - id: instrument
+    label: Instrument
+    alt: [security, stock, share, equity, listing]
+    definition: >-
+      A tradable security, here mainly ordinary shares, depositary receipts and exchange-traded
+      funds. One issuer can have several share classes and listings.
+    related: [identifier, listing, depositary-receipt, exchange-traded-fund]
+  - id: listing
+    label: Listing
+    alt: [line, quote line, primary listing]
+    definition: >-
+      An instrument admitted to trading on a venue, with its own ticker, currency, lot size, tick
+      size and sessions. The same instrument can trade on several venues.
+    broader: [instrument]
+    checklist:
+      - Is the system keyed by instrument, by listing, or both, and how are primary listings chosen?
+  - id: identifier
+    label: Instrument identifier
+    alt: [ISIN, CUSIP, SEDOL, ticker, RIC, FIGI, symbol]
+    definition: >-
+      Codes that identify instruments: ISIN (international, ISO 6166), CUSIP (US/Canada), SEDOL
+      (UK), exchange tickers and vendor codes such as RIC or FIGI. Tickers are reused and change
+      over time; ISINs identify the security, not the listing.
+    related: [instrument, market-identifier-code]
+    checklist:
+      - Which identifier is the system's key, and how are identifier changes and ticker reuse handled?
+  - id: market-identifier-code
+    label: Market identifier code
+    alt: [MIC, ISO 10383]
+    definition: The ISO 10383 code that identifies a trading venue or segment, used in reporting and routing.
+    related: [venue, identifier]
+  - id: legal-entity-identifier
+    label: Legal entity identifier
+    alt: [LEI, ISO 17442]
+    definition: A 20-character ISO 17442 code identifying a legal entity, required in many regulatory reports.
+    related: [transaction-reporting]
+  - id: depositary-receipt
+    label: Depositary receipt
+    alt: [ADR, GDR, American depositary receipt]
+    definition: >-
+      A certificate traded in one market that represents shares of a company listed in another,
+      with a ratio between receipts and underlying shares.
+    broader: [instrument]
+  - id: exchange-traded-fund
+    label: Exchange-traded fund
+    alt: [ETF, ETP]
+    definition: A fund whose units trade on an exchange like shares, with creation and redemption by authorised participants.
+    broader: [instrument]
+  - id: reference-data
+    label: Reference data
+    alt: [static data, security master, instrument master]
+    definition: >-
+      Slowly changing data the system depends on: instruments, listings, identifiers, venues,
+      calendars, tick and lot sizes, counterparties, accounts and settlement instructions.
+    related: [instrument, identifier, settlement-instructions]
+    checklist:
+      - What is the golden source for each kind of reference data, and how often does it refresh?
+  - id: market-data
+    label: Market data
+    alt: [quotes, prices, ticks, last sale, real-time data, delayed data]
+    definition: >-
+      Prices and quotes from venues and vendors, real-time or delayed, at top of book or full depth.
+      Use is usually licensed and entitled per user.
+    related: [best-bid-offer, order-book]
+    checklist:
+      - Which feeds, levels and delays are needed, and how are vendor licences and user entitlements enforced?
+
+  # ---------------------------------------------------------------- post-trade
+  - id: allocation
+    label: Allocation
+    alt: [block allocation, give-up, average price allocation]
+    definition: >-
+      Splitting an executed block order across the accounts or funds it was placed for, usually at
+      the average price, before confirmation and settlement.
+    related: [confirmation, average-price, settlement]
+    checklist:
+      - When must allocations be complete relative to the settlement cycle, and who provides them?
+  - id: confirmation
+    label: Confirmation and affirmation
+    alt: [trade confirmation, affirmation, matching, CTM]
+    definition: >-
+      Exchange and agreement of trade details between the parties (and often a matching utility)
+      so that settlement instructions are correct.
+    related: [allocation, settlement]
+  - id: clearing
+    label: Clearing
+    alt: [central counterparty, CCP, novation, netting]
+    definition: >-
+      Calculating obligations after a trade and, where a central counterparty is used, becoming
+      buyer to every seller and seller to every buyer, with netting and margin.
+    related: [settlement]
+  - id: settlement
+    label: Settlement
+    alt: [settlement date, delivery versus payment, DVP, CSD, depository]
+    definition: >-
+      The exchange of securities for cash that completes a trade, normally delivery versus payment
+      at a central securities depository.
+    related: [settlement-cycle, settlement-fail, settlement-instructions, clearing]
+  - id: settlement-cycle
+    label: Settlement cycle
+    alt: [T+1, T+2, T+0, trade date plus one]
+    definition: >-
+      The number of business days between trade date (T) and settlement date. The standard cycle
+      differs by market and has been shortening (T+2 to T+1).
+    broader: [settlement]
+    checklist:
+      - Which settlement cycle applies in each market the system covers, and on which date does it change?
+      - Which processes (allocation, confirmation, funding, FX, securities lending recalls) must finish on trade date?
+  - id: settlement-fail
+    label: Settlement fail
+    alt: [fail to deliver, buy-in, cash penalty, late settlement]
+    definition: >-
+      A trade that does not settle on the intended date. Markets apply penalties, close-out or buy-in
+      rules to fails.
+    broader: [settlement]
+    related: [short-selling]
+  - id: settlement-instructions
+    label: Settlement instructions
+    alt: [SSI, standing settlement instructions, place of settlement, PSET]
+    definition: >-
+      Where and how a party settles: depository, account, custodian and agent details, held per
+      counterparty, market and instrument type.
+    broader: [reference-data]
+  - id: position
+    label: Position
+    alt: [holding, inventory, long position, short position]
+    definition: >-
+      The quantity of an instrument held in an account, either trade-date or settlement-date based,
+      long or short.
+    related: [profit-and-loss]
+    checklist:
+      - Are positions kept on trade date, settlement date, or both, and how are they reconciled?
+  - id: profit-and-loss
+    label: Profit and loss
+    alt: [P&L, PnL, realised P&L, unrealised P&L, mark to market]
+    definition: >-
+      Gains or losses on positions: realised on closing trades, unrealised from marking open
+      positions to market prices.
+    related: [position, market-data]
+  - id: commission-and-fees
+    label: Commission and fees
+    alt: [brokerage, commission, exchange fees, rebates, stamp duty, transaction tax]
+    definition: >-
+      Charges on a trade: broker commission, venue fees or rebates, clearing and settlement fees and
+      taxes such as stamp duty or securities transaction tax, which vary by market.
+    checklist:
+      - Which fees and taxes apply per market and client, and are they shown pre-trade, on confirmations, or both?
+
+  # ---------------------------------------------------------------- corporate actions
+  - id: corporate-action
+    label: Corporate action
+    alt: [corp action, mandatory event, voluntary event]
+    definition: >-
+      An event initiated by an issuer that affects its securities: dividends, splits, bonus issues,
+      rights issues, mergers, spin-offs, tender offers, symbol or identifier changes.
+    related: [dividend, stock-split, rights-issue, key-dates]
+    checklist:
+      - Which corporate action types must the system handle, and what happens to open orders and positions?
+      - Are prices and historical data adjusted, and from which source?
+  - id: dividend
+    label: Dividend
+    alt: [cash dividend, stock dividend, DRIP]
+    definition: A distribution of cash or shares to shareholders.
+    broader: [corporate-action]
+  - id: stock-split
+    label: Stock split
+    alt: [split, reverse split, consolidation, bonus issue]
+    definition: >-
+      A change in the number of shares that leaves the holder's proportional ownership unchanged;
+      prices and quantities are adjusted by the ratio.
+    broader: [corporate-action]
+  - id: rights-issue
+    label: Rights issue
+    alt: [rights offering, entitlement]
+    definition: An offer to existing shareholders to buy new shares in proportion to their holdings.
+    broader: [corporate-action]
+  - id: key-dates
+    label: Corporate action key dates
+    alt: [ex-date, record date, payment date, announcement date]
+    definition: >-
+      The announcement date, ex-date (first day the shares trade without the entitlement), record
+      date (holders on record receive it) and payment date. Their relationship depends on the
+      settlement cycle.
+    broader: [corporate-action]
+    related: [settlement-cycle]
+
+  # ---------------------------------------------------------------- short selling and financing
+  - id: short-selling
+    label: Short selling
+    alt: [short sale, naked short, locate, borrow]
+    definition: >-
+      Selling shares one does not own, usually by borrowing them. Markets require marking, often a
+      locate or borrow before the sale, and close-out of fails; some restrict short sales after
+      sharp price falls.
+    related: [side, securities-lending, settlement-fail]
+    checklist:
+      - How are locates obtained, recorded and checked before a short sale is sent?
+      - Which short-sale restrictions and marking rules apply in each market?
+  - id: securities-lending
+    label: Securities lending
+    alt: [stock borrow, stock loan, SBL, recall]
+    definition: >-
+      Temporary transfer of securities against collateral and a fee, used to cover short sales and
+      settlement shortfalls; the lender can recall the securities.
+    related: [short-selling]
+  - id: margin
+    label: Margin
+    alt: [margin account, initial margin, maintenance margin, leverage]
+    definition: >-
+      Collateral posted to cover the risk of positions, set by brokers, clearing houses and
+      regulators.
+    related: [clearing, position]
+
+  # ---------------------------------------------------------------- reporting, surveillance, protocols
+  - id: trade-reporting
+    label: Trade reporting
+    alt: [post-trade transparency, public trade report, tape, APA]
+    definition: >-
+      Publishing executed trades (price, size, time) to the market, by the venue or, for off-venue
+      trades, by a firm through a reporting facility.
+    related: [execution, transaction-reporting]
+  - id: transaction-reporting
+    label: Transaction reporting
+    alt: [regulatory reporting, MiFIR reporting, CAT, Consolidated Audit Trail]
+    definition: >-
+      Reporting detailed order and trade records to regulators for market surveillance, including
+      client, trader and decision-maker identifiers.
+    related: [legal-entity-identifier, trade-reporting, audit-trail]
+    checklist:
+      - Which regulators and regimes apply, which fields are required, and what are the deadlines?
+  - id: audit-trail
+    label: Audit trail
+    alt: [order audit trail, record keeping, clock synchronisation, timestamps]
+    definition: >-
+      Complete, time-stamped records of every order event and decision, kept for the regulatory
+      retention period with synchronised clocks.
+    related: [order-lifecycle, transaction-reporting]
+    checklist:
+      - What timestamp precision and clock synchronisation are required?
+      - What is the retention period, and must records be immutable?
+  - id: market-abuse-surveillance
+    label: Market abuse surveillance
+    alt: [trade surveillance, spoofing, layering, insider dealing, wash trade, front running]
+    definition: >-
+      Monitoring orders and trades for manipulation and insider dealing (for example spoofing,
+      layering, wash trades, marking the close, front running) and reporting suspicious activity.
+    related: [audit-trail, transaction-reporting]
+  - id: restricted-list
+    label: Restricted list
+    alt: [watch list, grey list, insider list]
+    definition: >-
+      Lists of instruments a firm restricts trading or research in, for example because of inside
+      information; checked before orders are accepted.
+    related: [pre-trade-risk-controls]
+  - id: fix-protocol
+    label: FIX protocol
+    alt: [FIX, NewOrderSingle, ExecutionReport, drop copy]
+    definition: >-
+      The Financial Information eXchange protocol used between clients, brokers and venues for
+      orders (NewOrderSingle, OrderCancelRequest, OrderCancelReplaceRequest), executions
+      (ExecutionReport) and drop copies.
+    related: [order-lifecycle]
+    checklist:
+      - Which FIX version and tags does each counterparty use, and how are custom tags handled?
+
+facts:
+  - id: us-settlement-t1
+    statement: >-
+      The standard settlement cycle for most US broker-dealer securities transactions became one
+      business day after trade date (T+1) under amended SEC Rule 15c6-1, with a compliance date of
+      28 May 2024 (previously T+2).
+    jurisdiction: US
+    effective_from: "2024-05-28"
+    concepts: [settlement-cycle]
+    source: https://www.sec.gov/exams/educationhelpguidesfaqs/t1-faq
+  - id: india-settlement-t1
+    statement: >-
+      India's equity cash market moved to T+1 settlement in phases, fully implemented from
+      27 January 2023 (SEBI circular of 7 September 2021).
+    jurisdiction: IN
+    effective_from: "2023-01-27"
+    concepts: [settlement-cycle]
+    source: https://nsdl.co.in/downloadables/pdf/2024-0038-Policy-SEBI_Circular_on_Introduction_of_Beta_version_of_T+0_rolling_settlement_cycle_on_optional_basis_in_Equity_Cash_Markets.pdf
+  - id: india-settlement-optional-t0
+    statement: >-
+      SEBI introduced an optional T+0 settlement cycle in the equity cash market alongside T+1,
+      starting as a beta for 25 scrips and a limited set of brokers (circular of 21 March 2024), and
+      later widened its scope; there is no netting between T+0 and T+1 obligations.
+    jurisdiction: IN
+    effective_from: "2024-03-28"
+    concepts: [settlement-cycle]
+    source: https://www.sebi.gov.in/sebi_data/meetingfiles/dec-2024/1735625879400_2.pdf
+  - id: eu-uk-settlement-t1
+    statement: >-
+      The EU will move from T+2 to T+1 settlement for transactions in transferable securities on
+      11 October 2027 (amended CSDR), with ESMA's amended settlement discipline standards phasing in
+      same-day allocation and confirmation requirements from December 2026. The UK and Switzerland
+      plan to move on the same date.
+    jurisdiction: EU, UK, CH
+    effective_from: "2027-10-11"
+    concepts: [settlement-cycle, allocation, confirmation]
+    source: https://www.esma.europa.eu/node/235946
+  - id: us-reg-nms-tick-access-fees
+    statement: >-
+      Amendments to Regulation NMS adopted in September 2024 add a $0.005 tick size for certain NMS
+      stocks (Rule 612, assigned by each stock's time-weighted average quoted spread) and cut the
+      access fee cap for protected quotations priced at or above $1 from 30 mils to 10 mils per
+      share (Rule 610); compliance for both began on the first business day of November 2025.
+    jurisdiction: US
+    effective_from: "2025-11-03"
+    concepts: [tick-size, best-bid-offer, commission-and-fees]
+    source: https://sec.gov/files/34-101070-fact-sheet.pdf
+  - id: us-market-wide-circuit-breakers
+    statement: >-
+      US market-wide circuit breakers halt trading across markets when the S&P 500 falls 7%
+      (Level 1) or 13% (Level 2) from the prior close before 3:25 p.m. ET (15-minute halt), or 20%
+      (Level 3) at any time (halt for the rest of the day). Single stocks are also subject to Limit
+      Up-Limit Down price bands.
+    jurisdiction: US
+    concepts: [trading-halt]
+    source: https://www.investor.gov/introduction-investing/investing-basics/glossary/stock-market-circuit-breakers
+  - id: us-reg-sho
+    statement: >-
+      Regulation SHO requires short sales to be marked, a locate before a short sale (Rule 203),
+      close-out of fails to deliver (Rule 204), and, under Rule 201, restricts short-sale prices
+      once a stock falls 10% or more from the prior close (alternative uptick rule) for the rest of
+      that day and the next.
+    jurisdiction: US
+    concepts: [short-selling, settlement-fail, side]
+    source: https://www.sec.gov/divisions/marketreg/mrfaqregsho1204.htm
+  - id: us-market-access-rule
+    statement: >-
+      SEC Rule 15c3-5 (Market Access Rule) requires broker-dealers with or providing market access
+      to apply financial and regulatory risk controls on a pre-trade basis, under their direct and
+      exclusive control, which effectively prohibits unfiltered ("naked") sponsored access; the CEO
+      certifies the controls annually.
+    jurisdiction: US
+    concepts: [pre-trade-risk-controls, direct-market-access]
+    source: https://www.sec.gov/files/rules/final/2010/34-63241-secg.htm
+  - id: eu-transaction-reporting
+    statement: >-
+      Under MiFIR Article 26, investment firms that execute transactions in financial instruments
+      must report complete and accurate details to their competent authority as quickly as
+      possible and no later than the close of the following working day (UK MiFIR has the same
+      requirement).
+    jurisdiction: EU, UK
+    concepts: [transaction-reporting, legal-entity-identifier]
+    source: https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-26-obligation-report-transactions
+  - id: india-market-wide-circuit-breakers
+    statement: >-
+      India applies index-based market-wide circuit breakers at 10%, 15% and 20% moves either way
+      in the Nifty 50 or Sensex (whichever is breached first), calculated daily from the previous
+      close; the halt length depends on the level and time of day, and trading resumes with a
+      pre-open call auction.
+    jurisdiction: IN
+    concepts: [trading-halt, auction]
+    source: https://www.nseindia.com/static/products-services/equity-market-circuit-breakers
