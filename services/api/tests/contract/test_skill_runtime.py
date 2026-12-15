@@ -290,4 +290,4 @@ def test_registry_loads_and_validates_manifests() -> None:
     reg = get_skill_registry()
     assert {"brd-analysis", "transcript-analysis"} <= set(reg.manifests)
     assert [m.id for m in reg.discover(document_kind="transcript")] == ["transcript-analysis"]
-    assert reg.get("brd-analysis").version == "1.1.0"
+    assert reg.get("brd-analysis").version == "1.2.0"
