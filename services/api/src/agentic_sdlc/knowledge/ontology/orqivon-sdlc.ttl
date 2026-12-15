@@ -1,0 +1,161 @@
+@prefix orq:  <urn:orqivon:sdlc:> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
+
+# ORQIVON SDLC core ontology.
+#
+# The traceability model behind the knowledge graph: where a requirement came from, what work
+# implements it, which code and tests realise that work, what was verified and what shipped.
+# Hand-written and versioned with the code (ADR-0007): the projection in knowledge/projection.py
+# emits only the terms declared here, and tests/unit/test_knowledge_ontology.py enforces that.
+# Load it into TrustGraph (BYOO) to guide ontology-driven extraction on the same vocabulary.
+#
+# Instances use IRIs of the form urn:orqivon:id:<type>:<uuid>.
+
+<urn:orqivon:sdlc>
+    a owl:Ontology ;
+    rdfs:label "ORQIVON SDLC core ontology"@en ;
+    owl:versionInfo "1.0.0" ;
+    dct:created "2026-12-13"^^xsd:date ;
+    rdfs:comment "Traceability from source documents through requirements, backlog, architecture, code, tests and verification to releases."@en .
+
+# ---------------------------------------------------------------- classes
+
+orq:Project a owl:Class ; rdfs:label "Project"@en .
+
+orq:Artifact a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "SDLC artifact"@en ;
+    rdfs:comment "Anything the platform records about a project. Every artifact belongs to exactly one project."@en .
+
+orq:SourceDocument a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Source document"@en ;
+    rdfs:comment "An uploaded business requirements document, meeting transcript or similar input."@en .
+orq:DocumentVersion a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Document version"@en .
+
+orq:Requirement a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Requirement"@en .
+orq:AcceptanceCriterion a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Acceptance criterion"@en .
+orq:BusinessRule a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Business rule"@en .
+orq:OpenQuestion a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Open question"@en .
+
+orq:BacklogItem a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Backlog item"@en .
+orq:Epic a owl:Class ; rdfs:subClassOf orq:BacklogItem ; rdfs:label "Epic"@en .
+orq:Feature a owl:Class ; rdfs:subClassOf orq:BacklogItem ; rdfs:label "Feature"@en .
+orq:Story a owl:Class ; rdfs:subClassOf orq:BacklogItem ; rdfs:label "Story"@en .
+orq:Task a owl:Class ; rdfs:subClassOf orq:BacklogItem ; rdfs:label "Task"@en .
+orq:Bug a owl:Class ; rdfs:subClassOf orq:BacklogItem ; rdfs:label "Bug"@en .
+orq:Enhancement a owl:Class ; rdfs:subClassOf orq:BacklogItem ; rdfs:label "Enhancement"@en .
+
+orq:ArchitectureProposal a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Architecture proposal"@en .
+orq:ArchitectureDecision a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Architecture decision record"@en .
+orq:ImplementationPlan a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Implementation plan"@en .
+
+orq:WorkflowRun a owl:Class ; rdfs:subClassOf prov:Activity ; rdfs:label "Delivery run"@en .
+orq:CodeChange a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Code change"@en .
+orq:TestRun a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Test run"@en .
+orq:VerificationResult a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Verification result"@en .
+orq:Defect a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Defect"@en .
+orq:SecurityScan a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Security scan"@en .
+orq:Release a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Release"@en .
+orq:Deployment a owl:Class ; rdfs:subClassOf orq:Artifact ; rdfs:label "Deployment"@en .
+
+# ---------------------------------------------------------------- object properties
+
+orq:inProject a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:label "in project"@en ; rdfs:domain orq:Artifact ; rdfs:range orq:Project .
+
+orq:versionOf a owl:ObjectProperty ;
+    rdfs:label "version of"@en ; rdfs:domain orq:DocumentVersion ; rdfs:range orq:SourceDocument .
+
+orq:derivedFrom a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasDerivedFrom ;
+    rdfs:label "derived from"@en ;
+    rdfs:comment "The document version a requirement, criterion, rule or question was extracted from. The exact location is in orq:sourceLocator."@en ;
+    rdfs:range orq:DocumentVersion .
+
+orq:hasCriterion a owl:ObjectProperty ;
+    rdfs:label "has acceptance criterion"@en ;
+    rdfs:domain orq:Requirement ; rdfs:range orq:AcceptanceCriterion ;
+    owl:inverseOf orq:criterionOf .
+orq:criterionOf a owl:ObjectProperty ;
+    rdfs:label "criterion of"@en ; rdfs:domain orq:AcceptanceCriterion ; rdfs:range orq:Requirement .
+
+orq:constrains a owl:ObjectProperty ;
+    rdfs:label "constrains"@en ; rdfs:domain orq:BusinessRule ; rdfs:range orq:Requirement .
+
+orq:raisedAgainst a owl:ObjectProperty ;
+    rdfs:label "raised against"@en ; rdfs:domain orq:OpenQuestion ; rdfs:range orq:Requirement .
+
+orq:childOf a owl:ObjectProperty ;
+    rdfs:label "child of"@en ; rdfs:domain orq:BacklogItem ; rdfs:range orq:BacklogItem .
+
+orq:implements a owl:ObjectProperty ;
+    rdfs:label "implements"@en ; rdfs:domain orq:BacklogItem ; rdfs:range orq:Requirement .
+
+orq:covers a owl:ObjectProperty ;
+    rdfs:label "covers"@en ; rdfs:domain orq:BacklogItem ; rdfs:range orq:AcceptanceCriterion .
+
+orq:dependsOn a owl:ObjectProperty, owl:TransitiveProperty ;
+    rdfs:label "depends on"@en ; rdfs:domain orq:BacklogItem ; rdfs:range orq:BacklogItem .
+
+orq:decidedIn a owl:ObjectProperty ;
+    rdfs:label "decided in"@en ; rdfs:domain orq:ArchitectureDecision ; rdfs:range orq:ArchitectureProposal .
+
+orq:planFor a owl:ObjectProperty ;
+    rdfs:label "plan for"@en ; rdfs:domain orq:ImplementationPlan ; rdfs:range orq:ArchitectureProposal .
+
+orq:producedInRun a owl:ObjectProperty ;
+    rdfs:subPropertyOf prov:wasGeneratedBy ;
+    rdfs:label "produced in run"@en ; rdfs:range orq:WorkflowRun .
+
+orq:changes a owl:ObjectProperty ;
+    rdfs:label "changes"@en ; rdfs:domain orq:CodeChange ; rdfs:range orq:BacklogItem .
+
+orq:tests a owl:ObjectProperty ;
+    rdfs:label "tests"@en ; rdfs:domain orq:TestRun ; rdfs:range orq:CodeChange .
+
+orq:verifies a owl:ObjectProperty ;
+    rdfs:label "verifies"@en ; rdfs:domain orq:VerificationResult ; rdfs:range orq:AcceptanceCriterion .
+
+orq:foundIn a owl:ObjectProperty ;
+    rdfs:label "found in"@en ; rdfs:domain orq:Defect ; rdfs:range orq:BacklogItem .
+orq:trackedBy a owl:ObjectProperty ;
+    rdfs:label "tracked by"@en ; rdfs:comment "The bug backlog item created to fix the defect."@en ;
+    rdfs:domain orq:Defect ; rdfs:range orq:BacklogItem .
+orq:violates a owl:ObjectProperty ;
+    rdfs:label "violates"@en ; rdfs:domain orq:Defect .
+orq:introducedBy a owl:ObjectProperty ;
+    rdfs:label "introduced by"@en ; rdfs:domain orq:Defect ; rdfs:range orq:CodeChange .
+orq:detectedBy a owl:ObjectProperty ;
+    rdfs:label "detected by"@en ; rdfs:domain orq:Defect ; rdfs:range orq:TestRun .
+
+orq:releasedIn a owl:ObjectProperty ;
+    rdfs:label "released in"@en ; rdfs:domain orq:WorkflowRun ; rdfs:range orq:Release .
+orq:deploys a owl:ObjectProperty ;
+    rdfs:label "deploys"@en ; rdfs:domain orq:Deployment ; rdfs:range orq:Release .
+
+# ---------------------------------------------------------------- datatype properties
+
+orq:key a owl:DatatypeProperty ; rdfs:label "key"@en ; rdfs:range xsd:string ;
+    rdfs:comment "Human identifier such as REQ-12, AC-3, STORY-7 or ADR-0004."@en .
+orq:title a owl:DatatypeProperty ; rdfs:subPropertyOf rdfs:label ; rdfs:label "title"@en ; rdfs:range xsd:string .
+orq:statement a owl:DatatypeProperty ; rdfs:label "statement"@en ; rdfs:range xsd:string .
+orq:kind a owl:DatatypeProperty ; rdfs:label "kind"@en ; rdfs:range xsd:string .
+orq:status a owl:DatatypeProperty ; rdfs:label "status"@en ; rdfs:range xsd:string .
+orq:priority a owl:DatatypeProperty ; rdfs:label "priority"@en ; rdfs:range xsd:string .
+orq:severity a owl:DatatypeProperty ; rdfs:label "severity"@en ; rdfs:range xsd:string .
+orq:version a owl:DatatypeProperty ; rdfs:label "version"@en ; rdfs:range xsd:integer .
+orq:confidence a owl:DatatypeProperty ; rdfs:label "confidence"@en ; rdfs:range xsd:decimal .
+orq:sourceLocator a owl:DatatypeProperty ; rdfs:label "source locator"@en ; rdfs:range xsd:string ;
+    rdfs:comment "JSON locator into the normalized document blocks (block ids, offsets)."@en .
+orq:extractionMethod a owl:DatatypeProperty ; rdfs:label "extraction method"@en ; rdfs:range xsd:string .
+orq:contentHash a owl:DatatypeProperty ; rdfs:label "content hash"@en ; rdfs:range xsd:string .
+orq:commit a owl:DatatypeProperty ; rdfs:label "commit"@en ; rdfs:range xsd:string .
+orq:branch a owl:DatatypeProperty ; rdfs:label "branch"@en ; rdfs:range xsd:string .
+orq:pullRequest a owl:DatatypeProperty ; rdfs:label "pull request"@en ; rdfs:range xsd:anyURI .
+orq:environment a owl:DatatypeProperty ; rdfs:label "environment"@en ; rdfs:range xsd:string .
+orq:sha256 a owl:DatatypeProperty ; rdfs:label "SHA-256"@en ; rdfs:range xsd:string .
+orq:updatedAt a owl:DatatypeProperty ; rdfs:label "updated at"@en ; rdfs:range xsd:dateTime .

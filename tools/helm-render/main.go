@@ -13,9 +13,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -221,6 +223,24 @@ func main() {
 			var b strings.Builder
 			toYaml(v, "", &b)
 			return strings.TrimSuffix(b.String(), "\n")
+		},
+		// Same results as Helm's (sprig) toJson, urlParse and regexReplaceAll for the inputs used.
+		"toJson": func(v any) string {
+			b, err := json.Marshal(v)
+			if err != nil {
+				return ""
+			}
+			return string(b)
+		},
+		"urlParse": func(raw string) map[string]any {
+			u, err := url.Parse(raw)
+			if err != nil {
+				return map[string]any{"scheme": "", "host": "", "path": ""}
+			}
+			return map[string]any{"scheme": u.Scheme, "host": u.Host, "hostname": u.Hostname(), "path": u.Path}
+		},
+		"regexReplaceAll": func(re, s, repl string) string {
+			return regexp.MustCompile(re).ReplaceAllString(s, repl)
 		},
 		"indent":  indent,
 		"nindent": func(n int, s string) string { return "\n" + indent(n, s) },

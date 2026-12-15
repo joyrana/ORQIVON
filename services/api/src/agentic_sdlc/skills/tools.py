@@ -27,6 +27,10 @@ KNOWN_TOOLS = {
     "fixtures.read",
     "evidence.read",
     "release.read",
+    "knowledge.trace",
+    "knowledge.impact",
+    "knowledge.gaps",
+    "knowledge.ask",
 }
 
 

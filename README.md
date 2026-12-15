@@ -463,6 +463,7 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Backlog export to Jira and Azure Boards, Confluence and PDF import, Slack and Teams notifications ([integrations](docs/operations/integrations.md))
 - [x] Security gate on every change: secrets, risky code, vulnerable dependencies (offline OSV mirror) and any SARIF analyser; introduced findings go back to the Developer agent ([security scanning](docs/operations/security-scanning.md))
 - [x] Deploy through your own pipeline: GitHub Actions, Jenkins, Azure Pipelines or Argo CD, followed to completion, verified and rolled back by redeploying the previous release; production stays behind policy and its own approval ([deployment targets](docs/operations/integrations.md#deployment-targets-github-actions-jenkins-azure-pipelines-argo-cd))
+- [x] Knowledge graph on an SDLC ontology: trace any artifact to its sources, see everything a change would touch, find coverage gaps; optional TrustGraph sync for GraphRAG answers and SPARQL ([knowledge graph](docs/operations/knowledge-graph.md))
 - [x] Isolated sandbox root (`pivot_root`); Docker backend with gVisor tested against a fake daemon
 
 ## Repository layout

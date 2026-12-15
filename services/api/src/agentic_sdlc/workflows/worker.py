@@ -38,6 +38,7 @@ def handlers() -> dict[str, Handler]:
         "repository.sync": handle_repository_sync,
         "integrations.notify": handle_notify,
         "backlog.sync": handle_backlog_sync,
+        "knowledge.sync": handle_knowledge_sync,
     }
 
 
@@ -52,6 +53,18 @@ def handle_notify(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
             if not exc.retryable:
                 raise NonRetryable(str(exc)) from None
             raise
+
+
+def handle_knowledge_sync(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
+    from agentic_sdlc.knowledge import service as knowledge
+    from agentic_sdlc.knowledge.trustgraph import TrustGraphError
+
+    try:
+        knowledge.sync_project(uuid.UUID(payload["project_id"]), force=bool(payload.get("force")))
+    except TrustGraphError as exc:
+        if not exc.retryable:
+            raise NonRetryable(str(exc)) from None
+        raise
 
 
 def handle_backlog_sync(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:

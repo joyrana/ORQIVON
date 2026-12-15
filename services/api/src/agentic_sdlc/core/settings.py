@@ -130,6 +130,35 @@ class Settings(BaseSettings):
     external_ci_timeout_s: int = 7200
     external_ci_poll_s: int = Field(default=60, ge=1)
 
+    # Knowledge graph (knowledge/, ADR-0007). Postgres stays the source of truth: the graph is a
+    # projection of each project's records onto the ORQIVON SDLC ontology. Traceability queries
+    # (knowledge.trace, knowledge.impact, knowledge.gaps) are computed locally and always work.
+    # With knowledge_backend="trustgraph" the graph is also pushed to TrustGraph, which adds
+    # GraphRAG answers (knowledge.ask) and SPARQL over the same graph.
+    knowledge_backend: Literal["none", "trustgraph"] = "none"
+    knowledge_trustgraph_url: str = "http://localhost:8088"
+    knowledge_trustgraph_token_env: str = "TRUSTGRAPH_TOKEN"  # noqa: S105 - a variable name
+    knowledge_trustgraph_workspace: str = "default"
+    knowledge_trustgraph_flow: str = "default"
+    knowledge_trustgraph_collection_prefix: str = Field(default="orqivon", pattern=r"^[a-z][a-z0-9-]{0,30}$")
+    # Where the model TrustGraph answers with runs. knowledge.ask sends project content to it, so an
+    # "external" model is refused unless MODEL_PRIVACY_POLICY (and the project) allow external models.
+    knowledge_trustgraph_model_privacy: Literal["self_hosted", "external"] = "self_hosted"
+    # Compute entity embeddings with TrustGraph's embeddings service so GraphRAG can find entities.
+    knowledge_trustgraph_embeddings: bool = True
+    # Plain-http hosts TrustGraph may be reached on (in-cluster service names). Unlike the lists
+    # above this is allowed in production, because TrustGraph is usually a sibling service; any
+    # other host must be https there.
+    knowledge_trustgraph_http_hosts: list[str] = Field(default_factory=lambda: ["localhost", "trustgraph"])
+    knowledge_timeout_s: float = Field(default=30.0, gt=0, le=600)
+    knowledge_max_retries: int = Field(default=3, ge=0, le=10)
+    knowledge_breaker_threshold: int = Field(default=5, ge=1)
+    knowledge_breaker_cooldown_s: float = Field(default=60.0, ge=1)
+    knowledge_sync_debounce_s: int = Field(default=30, ge=0, le=3600)
+    knowledge_core_batch_triples: int = Field(default=5000, ge=100, le=100_000)
+    knowledge_max_triples: int = Field(default=500_000, ge=1000)
+    knowledge_max_literal_chars: int = Field(default=4000, ge=200)
+
     # Deployment
     production_deploy_enabled: bool = False
 
@@ -163,6 +192,21 @@ class Settings(BaseSettings):
             ):
                 if getattr(self, name):
                     raise ValueError(f"{name} must be empty when APP_ENV=production")
+        if self.knowledge_backend == "trustgraph":
+            from urllib.parse import urlparse
+
+            url = urlparse(self.knowledge_trustgraph_url)
+            if url.scheme not in ("http", "https") or not url.hostname:
+                raise ValueError("knowledge_trustgraph_url must be an http(s) URL")
+            if (
+                self.app_env == "production"
+                and url.scheme == "http"
+                and url.hostname not in self.knowledge_trustgraph_http_hosts
+            ):
+                raise ValueError(
+                    "knowledge_trustgraph_url must be https when APP_ENV=production, unless its host "
+                    "is listed in knowledge_trustgraph_http_hosts"
+                )
         return self
 
     @property

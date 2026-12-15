@@ -1,0 +1,57 @@
+id: change-impact
+version: 1.0.0
+name: Change impact analysis
+description: >-
+  Given a requirement, criterion, rule, backlog item or decision, list everything downstream that a
+  change would affect (criteria, work items, code changes, tests, verifications, defects, releases)
+  from the project's knowledge graph, plus the project's open coverage gaps. Deterministic.
+category: planning
+triggers:
+  intents: [analyze_change_impact]
+  workflow_stages: []
+agents: [planner]
+required_context: []
+tools: [knowledge.impact, knowledge.gaps]
+strategies: [heuristic]
+timeout_s: 30
+retry: { max_attempts: 1, backoff_s: 0 }
+approval_level: none
+implementation: agentic_sdlc.skills_impl.planning:ChangeImpact
+provenance: { owner: platform, created: "2026-12-13" }
+input_schema:
+  type: object
+  additionalProperties: false
+  required: [ref]
+  properties:
+    ref: { type: string, minLength: 1, maxLength: 200 }
+    include_gaps: { type: boolean }
+output_schema:
+  type: object
+  additionalProperties: false
+  required: [target, affected_count, by_type, affected, truncated]
+  properties:
+    target:
+      type: object
+      required: [iri, type]
+      properties:
+        iri: { type: string }
+        type: { type: string }
+        key: { type: [string, "null"] }
+        title: { type: [string, "null"] }
+    affected_count: { type: integer, minimum: 0 }
+    by_type: { type: object, additionalProperties: { type: integer } }
+    affected:
+      type: array
+      items:
+        type: object
+        required: [iri, type, depth, via]
+        properties:
+          iri: { type: string }
+          type: { type: string }
+          key: { type: [string, "null"] }
+          title: { type: [string, "null"] }
+          status: { type: [string, "null"] }
+          depth: { type: integer }
+          via: { type: array, items: { type: string } }
+    truncated: { type: boolean }
+    gaps_summary: { type: object, additionalProperties: { type: integer } }

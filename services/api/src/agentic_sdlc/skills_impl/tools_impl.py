@@ -209,3 +209,44 @@ def evidence_read(ctx: SkillContext, kind: str, record_id: str) -> dict[str, Any
             raise NotFound("evidence not found for this run")
         return {"attempt": cc.attempt, "head_commit": cc.head_commit, "files": cc.files, "status": cc.status}
     raise ValidationFailed("unknown evidence kind")
+
+
+# ---------------------------------------------------------------- knowledge graph (ADR-0007)
+
+
+def _project_graph(ctx: SkillContext) -> Any:
+    from agentic_sdlc.knowledge import projection
+
+    return projection.build(ctx.db, ctx.execution.project_id)
+
+
+@tool("knowledge.trace")
+def knowledge_trace(ctx: SkillContext, ref: str, max_depth: int = 8) -> dict[str, Any]:
+    """Upstream provenance of an artifact in the caller's project (computed locally)."""
+    from agentic_sdlc.knowledge import traceability
+
+    return traceability.trace(_project_graph(ctx), ref, max_depth=max(1, min(max_depth, 8)))
+
+
+@tool("knowledge.impact")
+def knowledge_impact(ctx: SkillContext, ref: str, max_depth: int = 8) -> dict[str, Any]:
+    """Everything downstream of an artifact in the caller's project (computed locally)."""
+    from agentic_sdlc.knowledge import traceability
+
+    return traceability.impact(_project_graph(ctx), ref, max_depth=max(1, min(max_depth, 8)))
+
+
+@tool("knowledge.gaps")
+def knowledge_gaps(ctx: SkillContext) -> dict[str, Any]:
+    """Coverage gaps in the caller's project (computed locally)."""
+    from agentic_sdlc.knowledge import traceability
+
+    return traceability.gaps(_project_graph(ctx))
+
+
+@tool("knowledge.ask")
+def knowledge_ask(ctx: SkillContext, question: str) -> dict[str, Any]:
+    """A GraphRAG answer from TrustGraph, subject to the model privacy policy."""
+    from agentic_sdlc.knowledge import service
+
+    return service.ask(ctx.db, ctx.execution.project_id, question)
