@@ -74,6 +74,7 @@ def request_sync(project: Manage, db: DB, principal: CurrentPrincipal) -> dict[s
         target_type="project",
         target_id=project.id,
     )
+    db.commit()
     return {"status": "queued" if service.enabled() else "disabled"}
 
 
@@ -95,4 +96,5 @@ def post_ask(project: Read, db: DB, principal: CurrentPrincipal, body: AskIn) ->
         target_id=project.id,
         details={"question_chars": len(body.question), "collection": result["collection"]},
     )
+    db.commit()
     return result
