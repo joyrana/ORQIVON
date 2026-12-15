@@ -70,6 +70,7 @@ class ProjectCreate(BaseModel):
     description: str = ""
     goals: str = ""
     constraints: dict[str, Any] = {}
+    domains: list[str] = Field(default_factory=list, max_length=10)
 
 
 class ProjectUpdate(BaseModel):
@@ -80,6 +81,7 @@ class ProjectUpdate(BaseModel):
     constraints: dict[str, Any] | None = None
     environments: list[str] | None = None
     limits: dict[str, Any] | None = None
+    domains: list[str] | None = Field(default=None, max_length=10)
 
 
 class ProjectOut(ORMModel):
@@ -91,6 +93,7 @@ class ProjectOut(ORMModel):
     constraints: dict[str, Any]
     environments: list[Any]
     limits: dict[str, Any]
+    domains: list[str]
     is_sample: bool
     version: int
     created_at: datetime

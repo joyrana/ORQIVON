@@ -26,11 +26,11 @@ from sqlalchemy.orm import Session
 from agentic_sdlc.core.db import session_scope, utcnow
 from agentic_sdlc.core.errors import PolicyViolation, ValidationFailed
 from agentic_sdlc.core.settings import get_settings
-from agentic_sdlc.knowledge import projection
+from agentic_sdlc.knowledge import domains, projection
 from agentic_sdlc.knowledge.ontology import TYPES, vocabulary
 from agentic_sdlc.knowledge.projection import ProjectGraph
 from agentic_sdlc.knowledge.trustgraph import TrustGraphClient, TrustGraphError
-from agentic_sdlc.orm import KnowledgeSyncState, Project, WorkflowEvent
+from agentic_sdlc.orm import KnowledgeDomainState, KnowledgeSyncState, Project, WorkflowEvent
 
 logger = logging.getLogger("agentic_sdlc.knowledge")
 
@@ -109,47 +109,65 @@ def _state(db: Session, project_id: uuid.UUID, *, lock: bool = False) -> Knowled
     return state
 
 
-def _entity_embeddings(client: TrustGraphClient, g: ProjectGraph) -> list[dict[str, Any]]:
-    labelled = [(iri, " ".join(x for x in (n.key, n.title) if x)) for iri, n in sorted(g.nodes.items())]
-    labelled = [(iri, text) for iri, text in labelled if text]
+def _embed(client: TrustGraphClient, entities: list[tuple[str, str, str]]) -> list[dict[str, Any]]:
+    """Entity embeddings for GraphRAG from (iri, text, rdf type) triples, in batches."""
+    entities = [e for e in entities if e[1]]
     out: list[dict[str, Any]] = []
-    for i in range(0, len(labelled), EMBED_BATCH):
-        chunk = labelled[i : i + EMBED_BATCH]
-        vectors = client.embeddings([text for _, text in chunk])
-        for (iri, _), vec in zip(chunk, vectors, strict=True):
-            node = g.nodes[iri]
-            out.append(
-                {
-                    "entity": {"t": "i", "i": iri},
-                    "vector": vec,
-                    "rdf_type": [vocabulary().term(TYPES[node.type])],
-                }
-            )
+    for i in range(0, len(entities), EMBED_BATCH):
+        chunk = entities[i : i + EMBED_BATCH]
+        vectors = client.embeddings([text for _, text, _ in chunk])
+        for (iri, _, rdf_type), vec in zip(chunk, vectors, strict=True):
+            out.append({"entity": {"t": "i", "i": iri}, "vector": vec, "rdf_type": [rdf_type]})
     return out
 
 
-def push(client: TrustGraphClient, g: ProjectGraph, project_name: str) -> tuple[str, list[str]]:
-    """Write the graph to a new collection; returns (collection, core ids). Cleans up on failure."""
+def _project_entities(g: ProjectGraph) -> list[tuple[str, str, str]]:
+    return [
+        (iri, " ".join(x for x in (n.key, n.title) if x), vocabulary().term(TYPES[n.type]))
+        for iri, n in sorted(g.nodes.items())
+    ]
+
+
+def _write_collection(
+    client: TrustGraphClient,
+    collection: str,
+    triples: list[dict[str, Any]],
+    entities: list[tuple[str, str, str]],
+    *,
+    name: str,
+    description: str,
+    tags: list[str],
+) -> list[str]:
+    """Write triples (and embeddings) to a new collection as knowledge cores; cleans up on failure."""
     s = get_settings()
-    collection = collection_for(g.project_id, g.content_hash)
-    triples = [t.wire() for t in g.graph.triples()]
     batch = s.knowledge_core_batch_triples
     core_ids = [f"{collection}-{n}" for n in range(max(1, (len(triples) + batch - 1) // batch))]
-    embeddings = _entity_embeddings(client, g) if s.knowledge_trustgraph_embeddings else []
     try:
-        client.ensure_collection(
-            collection,
-            name=f"ORQIVON: {project_name}"[:120],
-            description=f"Traceability graph of project {g.project_id} (ontology {vocabulary().version})",
-            tags=["orqivon", f"project:{g.project_id}", f"ontology:{vocabulary().version}"],
-        )
+        embeddings = _embed(client, entities) if s.knowledge_trustgraph_embeddings else []
+        client.ensure_collection(collection, name=name[:120], description=description, tags=tags)
         for n, core_id in enumerate(core_ids):
-            part = triples[n * batch : (n + 1) * batch]
-            client.put_core(core_id, collection, part, embeddings if n == 0 else None)
+            client.put_core(
+                core_id, collection, triples[n * batch : (n + 1) * batch], embeddings if n == 0 else None
+            )
             client.load_core(core_id, collection)
     except TrustGraphError:
         _remove(client, collection, core_ids)
         raise
+    return core_ids
+
+
+def push(client: TrustGraphClient, g: ProjectGraph, project_name: str) -> tuple[str, list[str]]:
+    """Write a project graph to a new collection; returns (collection, core ids)."""
+    collection = collection_for(g.project_id, g.content_hash)
+    core_ids = _write_collection(
+        client,
+        collection,
+        [t.wire() for t in g.graph.triples()],
+        _project_entities(g),
+        name=f"ORQIVON: {project_name}",
+        description=f"Traceability graph of project {g.project_id} (ontology {vocabulary().version})",
+        tags=["orqivon", f"project:{g.project_id}", f"ontology:{vocabulary().version}"],
+    )
     return collection, core_ids
 
 
@@ -167,7 +185,22 @@ def _remove(client: TrustGraphClient, collection: str | None, core_ids: list[str
 def sync_project(
     project_id: uuid.UUID, *, force: bool = False, client: TrustGraphClient | None = None
 ) -> dict[str, Any]:
-    """Bring TrustGraph in line with the project's records. Idempotent; safe to run concurrently."""
+    """Bring TrustGraph in line with the project's records and the domain packs it uses.
+    Idempotent; safe to run concurrently."""
+    result = _sync_project_graph(project_id, force=force, client=client)
+    if result["status"] in ("disabled", "skipped"):
+        return result
+    with session_scope() as db:
+        project = db.get(Project, project_id)
+        wanted = list(project.domains or []) if project else []
+    if wanted:
+        result["domains"] = {d: sync_domain(d, force=force, client=client)["status"] for d in wanted}
+    return result
+
+
+def _sync_project_graph(
+    project_id: uuid.UUID, *, force: bool = False, client: TrustGraphClient | None = None
+) -> dict[str, Any]:
     s = get_settings()
     with session_scope() as db:
         project = db.get(Project, project_id)
@@ -239,6 +272,154 @@ def sync_project(
         client.close()
     logger.info("knowledge sync %s: %s", project_id, result)
     return result
+
+
+def domain_collection_for(pack_id: str, content_hash: str) -> str:
+    prefix = get_settings().knowledge_trustgraph_collection_prefix
+    return f"{prefix}-domain-{pack_id}-{content_hash[:12]}"[:120]
+
+
+def _domain_state(db: Session, pack_id: str, *, lock: bool = False) -> KnowledgeDomainState:
+    stmt = select(KnowledgeDomainState).where(KnowledgeDomainState.domain == pack_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    state = db.scalar(stmt)
+    if state is None:
+        state = KnowledgeDomainState(domain=pack_id, status="pending", core_ids=[], triple_count=0)
+        db.add(state)
+        db.flush()
+    return state
+
+
+def sync_domain(
+    pack_id: str, *, force: bool = False, client: TrustGraphClient | None = None
+) -> dict[str, Any]:
+    """Push a domain pack to its shared TrustGraph collection if it changed (same switch-over and
+    cleanup rules as project graphs)."""
+    if not enabled():
+        return {"status": "disabled"}
+    pack = domains.get(pack_id)
+    g = domains.graph(pack)
+    digest = g.content_hash()
+    with session_scope() as db:
+        st = _domain_state(db, pack_id)
+        if not force and st.status == "synced" and st.content_hash == digest:
+            return {"status": "unchanged", "collection": st.active_collection, "triples": len(g)}
+    own = client is None
+    client = client or TrustGraphClient()
+    collection = domain_collection_for(pack_id, digest)
+    try:
+        core_ids = _write_collection(
+            client,
+            collection,
+            [t.wire() for t in g.triples()],
+            domains.embedding_entities(pack),
+            name=f"ORQIVON domain: {pack.title}",
+            description=f"Domain pack {pack.id} {pack.version} (as of {pack.as_of})",
+            tags=["orqivon", f"domain:{pack.id}", f"version:{pack.version}"],
+        )
+    except TrustGraphError as exc:
+        with session_scope() as db:
+            st = _domain_state(db, pack_id, lock=True)
+            st.status = "error"
+            st.last_error = str(exc)[:2000]
+        if own:
+            client.close()
+        raise
+    with session_scope() as db:
+        st = _domain_state(db, pack_id, lock=True)
+        retire = (
+            (st.active_collection, list(st.core_ids or []))
+            if st.active_collection != collection
+            else (None, [])
+        )
+        st.status = "synced"
+        st.pack_version = pack.version
+        st.content_hash = digest
+        st.triple_count = len(g)
+        st.active_collection = collection
+        st.core_ids = core_ids
+        st.last_synced_at = utcnow()
+        st.last_error = None
+    if retire[0]:
+        _remove(client, retire[0], retire[1])
+    if own:
+        client.close()
+    return {"status": "synced", "collection": collection, "triples": len(g), "cores": len(core_ids)}
+
+
+def domain_status(db: Session) -> list[dict[str, Any]]:
+    states = {s.domain: s for s in db.scalars(select(KnowledgeDomainState))}
+    out = []
+    for pack in domains.available().values():
+        st = states.get(pack.id)
+        out.append(
+            {
+                **pack.summary(),
+                "sync": {
+                    "status": st.status if st else ("pending" if enabled() else "disabled"),
+                    "pack_version": st.pack_version if st else None,
+                    "collection": st.active_collection if st else None,
+                    "last_synced_at": st.last_synced_at.isoformat() if st and st.last_synced_at else None,
+                    "last_error": st.last_error if st else None,
+                },
+            }
+        )
+    return out
+
+
+def project_packs(db: Session, project_id: uuid.UUID) -> list[domains.Pack]:
+    project = db.get(Project, project_id)
+    return [domains.get(d) for d in (project.domains if project else []) or [] if d in domains.available()]
+
+
+def domain_ask(
+    db: Session,
+    project_id: uuid.UUID,
+    question: str,
+    *,
+    domain: str | None = None,
+    client: TrustGraphClient | None = None,
+) -> dict[str, Any]:
+    """A GraphRAG answer from a domain pack the project uses (same privacy rules as ask)."""
+    question = (question or "").strip()
+    if not question or len(question) > 2000:
+        raise ValidationFailed("question must be 1-2000 characters")
+    packs = {p.id: p for p in project_packs(db, project_id)}
+    if not packs:
+        raise ValidationFailed("this project uses no domain packs; set the project's domains first")
+    if domain is None:
+        if len(packs) > 1:
+            raise ValidationFailed(f"say which domain to ask: {', '.join(sorted(packs))}")
+        domain = next(iter(packs))
+    if domain not in packs:
+        raise ValidationFailed(f"this project does not use the '{domain}' domain pack")
+    if not enabled():
+        raise ValidationFailed("the knowledge graph backend is not configured (KNOWLEDGE_BACKEND=trustgraph)")
+    if not _privacy_allows_trustgraph_model(db, project_id):
+        raise PolicyViolation(
+            "TrustGraph answers with an external model, which the model privacy policy does not allow "
+            "for this project"
+        )
+    st = db.scalar(select(KnowledgeDomainState).where(KnowledgeDomainState.domain == domain))
+    if st is None or not st.active_collection:
+        raise ValidationFailed(f"the '{domain}' domain pack has not been synced to TrustGraph yet")
+    own = client is None
+    client = client or TrustGraphClient()
+    try:
+        answer = client.graph_rag(question, st.active_collection)
+    finally:
+        if own:
+            client.close()
+    pack = packs[domain]
+    return {
+        "answer": answer,
+        "domain": domain,
+        "pack_version": pack.version,
+        "as_of": pack.as_of,
+        "note": "Generated by TrustGraph from the domain pack. Rules change: check the cited sources "
+        "(domain.lookup) before relying on them.",
+    }
 
 
 def status(db: Session, project_id: uuid.UUID) -> dict[str, Any]:

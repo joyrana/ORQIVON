@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from agentic_sdlc.api.deps import DB, CurrentPrincipal, project_permission
 from agentic_sdlc.audit import service as audit
-from agentic_sdlc.knowledge import projection, service, traceability
+from agentic_sdlc.knowledge import domains, projection, service, traceability
 from agentic_sdlc.knowledge.ontology import ontology_turtle
 from agentic_sdlc.orm import Project
 
@@ -95,6 +95,71 @@ def post_ask(project: Read, db: DB, principal: CurrentPrincipal, body: AskIn) ->
         target_type="project",
         target_id=project.id,
         details={"question_chars": len(body.question), "collection": result["collection"]},
+    )
+    db.commit()
+    return result
+
+
+# ---------------------------------------------------------------- domain packs (ADR-0008)
+
+
+@router.get("/knowledge/domains")
+def list_domains(_: CurrentPrincipal, db: DB) -> list[dict[str, Any]]:
+    """Installed domain packs and their TrustGraph sync status."""
+    return service.domain_status(db)
+
+
+@router.get("/knowledge/domains/{domain_id}")
+def get_domain(domain_id: str, _: CurrentPrincipal) -> dict[str, Any]:
+    """A domain pack's concepts, analyst checklists and dated rules with sources."""
+    pack = domains.get(domain_id)
+    return {
+        **pack.summary(),
+        "concepts": [c.to_dict() for c in pack.concepts.values()],
+        "facts": [f.to_dict(pack.as_of) for f in pack.facts.values()],
+    }
+
+
+@router.get("/knowledge/domains/{domain_id}/lookup")
+def lookup_domain(
+    domain_id: str, _: CurrentPrincipal, term: Annotated[str, Query(min_length=1, max_length=120)]
+) -> dict[str, Any]:
+    pack = domains.get(domain_id)
+    found = domains.lookup(pack, term)
+    return {
+        "concepts": [c.to_dict() for c in found],
+        "facts": [f.to_dict(pack.as_of) for f in pack.facts_for({c.id for c in found})],
+    }
+
+
+@router.get("/knowledge/domains/{domain_id}/graph.nt", response_class=PlainTextResponse)
+def export_domain(domain_id: str, _: CurrentPrincipal) -> PlainTextResponse:
+    g = domains.graph(domains.get(domain_id))
+    return PlainTextResponse(
+        g.ntriples(),
+        media_type="application/n-triples",
+        headers={"X-Content-Hash": g.content_hash(), "X-Triple-Count": str(len(g))},
+    )
+
+
+class DomainAskIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    domain: str | None = Field(default=None, max_length=63)
+
+
+@router.post("/projects/{project_id}/knowledge/domain-ask")
+def post_domain_ask(project: Read, db: DB, principal: CurrentPrincipal, body: DomainAskIn) -> dict[str, Any]:
+    """A GraphRAG answer from a domain pack this project uses (subject to the privacy policy)."""
+    result = service.domain_ask(db, project.id, body.question, domain=body.domain)
+    audit.record(
+        db,
+        action="knowledge.domain_asked",
+        actor_id=principal.user_id,
+        actor_type=principal.actor_type,
+        project_id=project.id,
+        target_type="project",
+        target_id=project.id,
+        details={"question_chars": len(body.question), "domain": result["domain"]},
     )
     db.commit()
     return result
