@@ -1,0 +1,32 @@
+name: Domain pack proposal
+description: Propose a new industry domain pack or a correction to an existing one.
+labels: [domain-pack, triage]
+body:
+  - type: input
+    id: domain
+    attributes:
+      label: Domain
+      placeholder: e.g. fixed income, payments, insurance claims, or "equities" for a correction
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: Concepts, checklists or rules
+      description: What should the pack cover or change? Every rule needs a jurisdiction, a date and a public source.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Public sources
+      description: Links to regulators, exchanges or standards bodies.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This contains only public information, nothing from an employer's or client's internal material.
+          required: true
