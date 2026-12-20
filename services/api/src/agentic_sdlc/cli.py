@@ -39,7 +39,19 @@ def main(argv: list[str] | None = None) -> int:
     syn.add_argument("--dest", help="mirror directory (default: SECURITY_ADVISORY_DIR)")
     syn.add_argument("--ecosystem", action="append", help="repeatable; default: PyPI npm Go Maven NuGet")
     syn.add_argument("--source", help="base URL of an OSV export mirror")
+    kg = sub.add_parser("knowledge", help="the knowledge graph (ontology, TrustGraph sync)")
+    ksub = kg.add_subparsers(dest="knowledge_cmd", required=True)
+    ksub.add_parser("ontology", help="print the ORQIVON SDLC ontology (Turtle)")
+    ksub.add_parser("check", help="check TrustGraph is reachable with the configured settings")
+    ks = ksub.add_parser("sync", help="push project graphs to TrustGraph now")
+    ks.add_argument("--project", action="append", help="project key or id (repeatable); default: all")
+    ks.add_argument("--force", action="store_true", help="push even if the graph is unchanged")
+    ke = ksub.add_parser("export", help="print a project's graph as N-Triples")
+    ke.add_argument("project", help="project key or id")
     args = parser.parse_args(argv)
+
+    if args.cmd == "knowledge":
+        return _knowledge(args)
 
     if args.cmd == "advisories":
         from pathlib import Path
@@ -182,3 +194,58 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def _knowledge(args: argparse.Namespace) -> int:
+    import contextlib
+    import uuid
+
+    from sqlalchemy import or_, select
+
+    from agentic_sdlc.core.db import session_scope
+    from agentic_sdlc.knowledge import projection, service
+    from agentic_sdlc.knowledge.ontology import ontology_turtle
+    from agentic_sdlc.knowledge.trustgraph import TrustGraphClient, TrustGraphError
+    from agentic_sdlc.orm import Project
+
+    def project_ids(refs: list[str] | None) -> list[uuid.UUID]:
+        with session_scope() as db:
+            stmt = select(Project.id)
+            if refs:
+                ids = []
+                for r in refs:
+                    with contextlib.suppress(ValueError):
+                        ids.append(uuid.UUID(r))
+                stmt = stmt.where(or_(Project.key.in_(refs), Project.id.in_(ids)))
+            return list(db.scalars(stmt.order_by(Project.key)))
+
+    if args.knowledge_cmd == "ontology":
+        print(ontology_turtle(), end="")
+        return 0
+    if args.knowledge_cmd == "export":
+        found = project_ids([args.project])
+        if not found:
+            print(f"error: no project {args.project}", file=sys.stderr)
+            return 1
+        with session_scope() as db:
+            print(projection.build(db, found[0]).graph.ntriples(), end="")
+        return 0
+    if not service.enabled():
+        print("error: KNOWLEDGE_BACKEND is not 'trustgraph'", file=sys.stderr)
+        return 2
+    if args.knowledge_cmd == "check":
+        try:
+            with TrustGraphClient() as client:
+                print(json.dumps(client.health()))
+        except TrustGraphError as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 1
+        return 0
+    failed = 0
+    for pid in project_ids(args.project):
+        try:
+            print(json.dumps({"project_id": str(pid), **service.sync_project(pid, force=args.force)}))
+        except TrustGraphError as err:
+            failed += 1
+            print(json.dumps({"project_id": str(pid), "status": "error", "error": str(err)}))
+    return 1 if failed else 0

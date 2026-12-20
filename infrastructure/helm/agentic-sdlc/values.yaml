@@ -45,6 +45,20 @@ config:
   models: ""            # contents of models.yaml (model registry and endpoints)
   integrations: ""      # contents of integrations.yaml (Jira, Azure Boards, Confluence, Slack, Teams)
 
+# Knowledge graph (docs/decisions/0007-knowledge-graph.md). Traceability queries work with
+# backend "none". With "trustgraph" the graph is also pushed to TrustGraph for GraphRAG and SPARQL.
+# TrustGraph is not part of this chart: deploy it with its own manifests and point url at its API
+# gateway. If it needs a token, add TRUSTGRAPH_TOKEN to workerSecret (sync) and existingSecret (ask).
+knowledge:
+  backend: none                 # none | trustgraph
+  trustgraph:
+    url: http://api-gateway.trustgraph.svc:8088
+    workspace: default
+    flow: default
+    modelPrivacy: self_hosted   # self_hosted | external: where TrustGraph's answering model runs
+    # Plain-http hosts allowed in production (in-cluster service names); others must be https.
+    httpHosts: [api-gateway.trustgraph.svc, localhost]
+
 # Scratch space for disposable git workspaces and sandbox runs (/var/tmp, per pod).
 workspaceSizeLimit: 20Gi
 
