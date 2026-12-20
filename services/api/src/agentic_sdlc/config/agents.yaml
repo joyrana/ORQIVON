@@ -10,12 +10,12 @@ agents:
     tools: [documents.read]
   planner:
     name: Planner Agent
-    skills: [backlog-decomposition, effort-estimation, dependency-analysis]
-    tools: [requirements.read, backlog.read]
+    skills: [backlog-decomposition, effort-estimation, dependency-analysis, change-impact]
+    tools: [requirements.read, backlog.read, knowledge.impact, knowledge.gaps, knowledge.trace]
   architect:
     name: Architect Agent
     skills: [repository-exploration, architecture-design, adr-generation, implementation-planning]
-    tools: [repo.read, requirements.read, backlog.read]
+    tools: [repo.read, requirements.read, backlog.read, knowledge.trace, knowledge.impact]
   developer:
     name: Developer Agent
     skills: [code-generation]
@@ -35,4 +35,4 @@ agents:
   shipping:
     name: Shipping Agent
     skills: [release-readiness, deployment-validation]
-    tools: [evidence.read, release.read, sandbox.exec]
+    tools: [evidence.read, release.read, sandbox.exec, knowledge.gaps, knowledge.trace]

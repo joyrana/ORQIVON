@@ -1,0 +1,296 @@
+"""Keeping TrustGraph in step with Postgres, and asking it questions.
+
+Sync model (ADR-0007):
+- Events that change traceable records queue a `knowledge.sync` job for the project, in the same
+  transaction as the event, coalesced into one job per debounce window.
+- The job rebuilds the project's whole graph from Postgres and compares its content hash with the
+  last push; an unchanged graph costs nothing. A changed one is written to a fresh, versioned
+  TrustGraph collection, and the state row is flipped to it only after every core loaded. Readers
+  always use the active collection, so they never see a half-written or stale graph, and the old
+  collection is removed afterwards (best effort; a leftover is harmless and is retried next sync).
+- A slower, older build never replaces a newer one (source_seq guard).
+- Failures mark the state `error` and retry through the job queue with backoff.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from agentic_sdlc.core.db import session_scope, utcnow
+from agentic_sdlc.core.errors import PolicyViolation, ValidationFailed
+from agentic_sdlc.core.settings import get_settings
+from agentic_sdlc.knowledge import projection
+from agentic_sdlc.knowledge.ontology import TYPES, vocabulary
+from agentic_sdlc.knowledge.projection import ProjectGraph
+from agentic_sdlc.knowledge.trustgraph import TrustGraphClient, TrustGraphError
+from agentic_sdlc.orm import KnowledgeSyncState, Project, WorkflowEvent
+
+logger = logging.getLogger("agentic_sdlc.knowledge")
+
+# Event types whose records appear in the graph. Approvals, stage progress and notifications don't.
+SYNC_EVENT_PREFIXES = (
+    "document.",
+    "requirement.",
+    "criterion.",
+    "question.",
+    "backlog.",
+    "architecture.",
+    "code.",
+    "tests.",
+    "verification.",
+    "defect.",
+    "security.",
+    "release.",
+    "deployment.",
+    "change.",
+    "acceptance_suite.",
+    "run.completed",
+    "run.failed",
+    "run.cancelled",
+    "project.created",
+)
+EMBED_BATCH = 64
+
+
+def enabled() -> bool:
+    return get_settings().knowledge_backend == "trustgraph"
+
+
+def maybe_enqueue(db: Session, ev: WorkflowEvent) -> None:
+    """Called by events.emit for every event; cheap when the backend is off or the type is irrelevant."""
+    if not enabled() or not ev.type.startswith(SYNC_EVENT_PREFIXES):
+        return
+    enqueue_sync(db, ev.project_id)
+
+
+def enqueue_sync(db: Session, project_id: uuid.UUID, *, force: bool = False) -> None:
+    from agentic_sdlc.workflows import jobs
+
+    window = get_settings().knowledge_sync_debounce_s
+    now = time.time()
+    if force or window == 0:
+        dedup, delay = f"knowledge.sync:{project_id}:{uuid.uuid4()}", 0.0
+    else:
+        bucket = int(now // window)
+        dedup, delay = f"knowledge.sync:{project_id}:{bucket}", (bucket + 1) * window - now
+    jobs.enqueue(
+        db,
+        kind="knowledge.sync",
+        dedup_key=dedup,
+        payload={"project_id": str(project_id), "force": force},
+        max_attempts=6,
+        delay=timedelta(seconds=delay),
+    )
+
+
+def collection_for(project_id: uuid.UUID, content_hash: str) -> str:
+    prefix = get_settings().knowledge_trustgraph_collection_prefix
+    return f"{prefix}-{project_id.hex[:12]}-{content_hash[:12]}"
+
+
+def _state(db: Session, project_id: uuid.UUID, *, lock: bool = False) -> KnowledgeSyncState:
+    stmt = select(KnowledgeSyncState).where(KnowledgeSyncState.project_id == project_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    state = db.scalar(stmt)
+    if state is None:
+        state = KnowledgeSyncState(
+            project_id=project_id, status="pending", core_ids=[], triple_count=0, source_seq=0
+        )
+        db.add(state)
+        db.flush()
+    return state
+
+
+def _entity_embeddings(client: TrustGraphClient, g: ProjectGraph) -> list[dict[str, Any]]:
+    labelled = [(iri, " ".join(x for x in (n.key, n.title) if x)) for iri, n in sorted(g.nodes.items())]
+    labelled = [(iri, text) for iri, text in labelled if text]
+    out: list[dict[str, Any]] = []
+    for i in range(0, len(labelled), EMBED_BATCH):
+        chunk = labelled[i : i + EMBED_BATCH]
+        vectors = client.embeddings([text for _, text in chunk])
+        for (iri, _), vec in zip(chunk, vectors, strict=True):
+            node = g.nodes[iri]
+            out.append(
+                {
+                    "entity": {"t": "i", "i": iri},
+                    "vector": vec,
+                    "rdf_type": [vocabulary().term(TYPES[node.type])],
+                }
+            )
+    return out
+
+
+def push(client: TrustGraphClient, g: ProjectGraph, project_name: str) -> tuple[str, list[str]]:
+    """Write the graph to a new collection; returns (collection, core ids). Cleans up on failure."""
+    s = get_settings()
+    collection = collection_for(g.project_id, g.content_hash)
+    triples = [t.wire() for t in g.graph.triples()]
+    batch = s.knowledge_core_batch_triples
+    core_ids = [f"{collection}-{n}" for n in range(max(1, (len(triples) + batch - 1) // batch))]
+    embeddings = _entity_embeddings(client, g) if s.knowledge_trustgraph_embeddings else []
+    try:
+        client.ensure_collection(
+            collection,
+            name=f"ORQIVON: {project_name}"[:120],
+            description=f"Traceability graph of project {g.project_id} (ontology {vocabulary().version})",
+            tags=["orqivon", f"project:{g.project_id}", f"ontology:{vocabulary().version}"],
+        )
+        for n, core_id in enumerate(core_ids):
+            part = triples[n * batch : (n + 1) * batch]
+            client.put_core(core_id, collection, part, embeddings if n == 0 else None)
+            client.load_core(core_id, collection)
+    except TrustGraphError:
+        _remove(client, collection, core_ids)
+        raise
+    return collection, core_ids
+
+
+def _remove(client: TrustGraphClient, collection: str | None, core_ids: list[str]) -> None:
+    try:
+        for core_id in core_ids:
+            client.unload_core(core_id)
+            client.delete_core(core_id)
+        if collection:
+            client.delete_collection(collection)
+    except TrustGraphError as exc:
+        logger.warning("knowledge cleanup of %s deferred: %s", collection, exc)
+
+
+def sync_project(
+    project_id: uuid.UUID, *, force: bool = False, client: TrustGraphClient | None = None
+) -> dict[str, Any]:
+    """Bring TrustGraph in line with the project's records. Idempotent; safe to run concurrently."""
+    s = get_settings()
+    with session_scope() as db:
+        project = db.get(Project, project_id)
+        if project is None:
+            return {"status": "skipped", "reason": "project not found"}
+        state = _state(db, project_id)
+        if not enabled():
+            state.status = "disabled"
+            return {"status": "disabled"}
+        g = projection.build(db, project_id)
+        version = vocabulary().version
+        if (
+            not force
+            and state.status == "synced"
+            and state.content_hash == g.content_hash
+            and state.ontology_version == version
+        ):
+            return {"status": "unchanged", "collection": state.active_collection, "triples": len(g.graph)}
+        if g.source_seq < state.source_seq:
+            return {"status": "stale", "reason": "a newer graph is already pushed"}
+        project_name = project.name
+
+    own_client = client is None
+    client = client or TrustGraphClient(s)
+    started = time.perf_counter()
+    try:
+        collection, core_ids = push(client, g, project_name)
+    except TrustGraphError as exc:
+        with session_scope() as db:
+            st = _state(db, project_id, lock=True)
+            st.status = "error"
+            st.last_error = str(exc)[:2000]
+            st.attempts = (st.attempts or 0) + 1
+        if own_client:
+            client.close()
+        raise
+
+    retire: tuple[str | None, list[str]] = (None, [])
+    result: dict[str, Any]
+    with session_scope() as db:
+        st = _state(db, project_id, lock=True)
+        if g.source_seq < st.source_seq:
+            retire = (collection, core_ids)  # someone pushed newer meanwhile; ours is the stale one
+            result = {"status": "stale", "reason": "a newer graph was pushed concurrently"}
+        else:
+            if st.active_collection and st.active_collection != collection:
+                retire = (st.active_collection, list(st.core_ids or []))
+            st.status = "synced"
+            st.content_hash = g.content_hash
+            st.ontology_version = vocabulary().version
+            st.triple_count = len(g.graph)
+            st.source_seq = g.source_seq
+            st.active_collection = collection
+            st.core_ids = core_ids
+            st.last_synced_at = utcnow()
+            st.last_error = "graph truncated at knowledge_max_triples" if g.truncated else None
+            st.attempts = 0
+            result = {
+                "status": "synced",
+                "collection": collection,
+                "triples": len(g.graph),
+                "cores": len(core_ids),
+                "truncated": g.truncated,
+                "seconds": round(time.perf_counter() - started, 3),
+            }
+    if retire[0]:
+        _remove(client, retire[0], retire[1])
+    if own_client:
+        client.close()
+    logger.info("knowledge sync %s: %s", project_id, result)
+    return result
+
+
+def status(db: Session, project_id: uuid.UUID) -> dict[str, Any]:
+    st = db.scalar(select(KnowledgeSyncState).where(KnowledgeSyncState.project_id == project_id))
+    return {
+        "backend": get_settings().knowledge_backend,
+        "ontology_version": vocabulary().version,
+        "status": st.status if st else ("pending" if enabled() else "disabled"),
+        "active_collection": st.active_collection if st else None,
+        "triples": st.triple_count if st else 0,
+        "last_synced_at": st.last_synced_at.isoformat() if st and st.last_synced_at else None,
+        "last_error": st.last_error if st else None,
+    }
+
+
+def _privacy_allows_trustgraph_model(db: Session, project_id: uuid.UUID) -> bool:
+    s = get_settings()
+    if s.knowledge_trustgraph_model_privacy == "self_hosted":
+        return True
+    if s.model_privacy_policy != "any":
+        return False
+    project = db.get(Project, project_id)
+    return not (project is not None and (project.limits or {}).get("model_privacy") == "self_hosted_only")
+
+
+def ask(
+    db: Session, project_id: uuid.UUID, question: str, *, client: TrustGraphClient | None = None
+) -> dict[str, Any]:
+    """A GraphRAG answer over the project's graph. Never sends content against the privacy policy."""
+    question = (question or "").strip()
+    if not question or len(question) > 2000:
+        raise ValidationFailed("question must be 1-2000 characters")
+    if not enabled():
+        raise ValidationFailed("the knowledge graph backend is not configured (KNOWLEDGE_BACKEND=trustgraph)")
+    if not _privacy_allows_trustgraph_model(db, project_id):
+        raise PolicyViolation(
+            "TrustGraph answers with an external model, which the model privacy policy does not allow "
+            "for this project"
+        )
+    st = db.scalar(select(KnowledgeSyncState).where(KnowledgeSyncState.project_id == project_id))
+    if st is None or not st.active_collection:
+        raise ValidationFailed("this project's knowledge graph has not been synced yet")
+    own = client is None
+    client = client or TrustGraphClient()
+    try:
+        answer = client.graph_rag(question, st.active_collection)
+    finally:
+        if own:
+            client.close()
+    return {
+        "answer": answer,
+        "collection": st.active_collection,
+        "graph_synced_at": st.last_synced_at.isoformat() if st.last_synced_at else None,
+        "note": "Generated by TrustGraph from the synced graph; confirm facts with knowledge.trace.",
+    }

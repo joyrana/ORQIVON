@@ -59,6 +59,7 @@ flowchart LR
 | `execution` | sandbox backends, repository workspaces, coding agents |
 | `quality` | test runs, BA verification, defects, quality gates |
 | `releases` | readiness, releases, deployment adapters, smoke/health checks |
+| `knowledge` | SDLC ontology, graph projection, traceability (trace/impact/gaps), optional TrustGraph sync and GraphRAG (ADR-0007) |
 | `workflows` | LangGraph graphs, run lifecycle, job queue, worker |
 | `api` | HTTP routers; thin, no business logic |
 

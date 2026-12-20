@@ -55,6 +55,9 @@ SCENARIOS: dict[str, dict[str, Any]] = {
             "source": "https://osv.mirror.internal",
         },
     },
+    "knowledge-trustgraph": {
+        "knowledge": {"backend": "trustgraph"},
+    },
     "single-node": {
         "api": {"replicas": 1},
         "worker": {"replicas": 1},
@@ -77,6 +80,16 @@ INVALID: dict[str, tuple[dict[str, Any], str]] = {
     ),
     "no-public-url": ({"publicBaseUrl": ""}, "publicBaseUrl is required"),
     "bad-sandbox": ({"worker": {"sandboxBackend": "none"}}, "sandboxBackend must be"),
+    "knowledge-http-external-host": (
+        {
+            "knowledge": {
+                "backend": "trustgraph",
+                "trustgraph": {"url": "http://tg.example.com:8088"},
+            }
+        },
+        "must be https in production",
+    ),
+    "knowledge-bad-backend": ({"knowledge": {"backend": "neo4j"}}, "knowledge.backend must be"),
 }
 
 

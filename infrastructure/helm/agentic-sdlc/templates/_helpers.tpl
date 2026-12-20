@@ -67,6 +67,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - name: SECURITY_ADVISORY_DIR
   value: /data/advisories
 {{- end }}
+{{- if eq .Values.knowledge.backend "trustgraph" }}
+- name: KNOWLEDGE_BACKEND
+  value: trustgraph
+- name: KNOWLEDGE_TRUSTGRAPH_URL
+  value: {{ required "knowledge.trustgraph.url is required" .Values.knowledge.trustgraph.url | quote }}
+- name: KNOWLEDGE_TRUSTGRAPH_WORKSPACE
+  value: {{ .Values.knowledge.trustgraph.workspace | quote }}
+- name: KNOWLEDGE_TRUSTGRAPH_FLOW
+  value: {{ .Values.knowledge.trustgraph.flow | quote }}
+- name: KNOWLEDGE_TRUSTGRAPH_MODEL_PRIVACY
+  value: {{ .Values.knowledge.trustgraph.modelPrivacy | quote }}
+- name: KNOWLEDGE_TRUSTGRAPH_HTTP_HOSTS
+  value: {{ .Values.knowledge.trustgraph.httpHosts | toJson | quote }}
+{{- end }}
 {{- range $k, $v := .Values.env }}
 - name: {{ $k }}
   value: {{ $v | quote }}
@@ -116,6 +130,19 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- if not (has .Values.worker.sandboxBackend (list "namespace" "docker")) -}}
 {{- fail "worker.sandboxBackend must be namespace or docker" -}}
+{{- end -}}
+{{- if not (has .Values.knowledge.backend (list "none" "trustgraph")) -}}
+{{- fail "knowledge.backend must be none or trustgraph" -}}
+{{- end -}}
+{{- if eq .Values.knowledge.backend "trustgraph" -}}
+{{- if not (has .Values.knowledge.trustgraph.modelPrivacy (list "self_hosted" "external")) -}}
+{{- fail "knowledge.trustgraph.modelPrivacy must be self_hosted or external" -}}
+{{- end -}}
+{{- $tg := urlParse (required "knowledge.trustgraph.url is required" .Values.knowledge.trustgraph.url) -}}
+{{- $host := regexReplaceAll ":[0-9]+$" $tg.host "" -}}
+{{- if and (eq .Values.appEnv "production") (eq $tg.scheme "http") (not (has $host .Values.knowledge.trustgraph.httpHosts)) -}}
+{{- fail "knowledge.trustgraph.url must be https in production unless its host is in knowledge.trustgraph.httpHosts" -}}
+{{- end -}}
 {{- end -}}
 {{- if and (eq .Values.appEnv "production") (not (hasPrefix "https://" .Values.publicBaseUrl)) -}}
 {{- fail "publicBaseUrl must be https when appEnv is production" -}}

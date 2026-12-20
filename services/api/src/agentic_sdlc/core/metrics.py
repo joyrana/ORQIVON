@@ -150,4 +150,34 @@ def render(db: Session) -> str:
         "Model cost in USD, by whether usage was estimated",
         [({"estimated": str(bool(e)).lower()}, float(c or 0)) for e, _, c in usage],
     )
+    from agentic_sdlc.orm import KnowledgeSyncState
+
+    kstates = db.execute(
+        select(
+            KnowledgeSyncState.status,
+            func.count(),
+            func.coalesce(func.sum(KnowledgeSyncState.triple_count), 0),
+        ).group_by(KnowledgeSyncState.status)
+    ).all()
+    metric(
+        "asw_knowledge_projects",
+        "gauge",
+        "Projects by knowledge graph sync status",
+        [({"status": st}, float(n)) for st, n, _ in kstates],
+    )
+    metric(
+        "asw_knowledge_triples",
+        "gauge",
+        "Triples in the active TrustGraph collections",
+        [({}, float(sum(int(t) for _, _, t in kstates)))],
+    )
+    oldest = db.scalar(
+        select(func.min(KnowledgeSyncState.last_synced_at)).where(KnowledgeSyncState.status == "error")
+    )
+    metric(
+        "asw_knowledge_sync_error_age_seconds",
+        "gauge",
+        "Seconds since the oldest erroring project last synced successfully (0 when none)",
+        [({}, max(0.0, (utcnow() - oldest).total_seconds()) if oldest else 0.0)],
+    )
     return "\n".join(out) + "\n"
