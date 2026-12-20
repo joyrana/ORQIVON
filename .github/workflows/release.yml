@@ -1,0 +1,131 @@
+name: Release
+
+# Tag vX.Y.Z on main to publish container images and the Helm chart to GitHub Container Registry
+# and create a GitHub release. See docs/operations/releases.md.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write   # GitHub release
+  packages: write   # ghcr.io images and chart
+  id-token: write   # build provenance
+  attestations: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: ${{ github.repository_owner }}
+
+jobs:
+  release:
+    name: Publish images, chart and release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Version from tag
+        id: v
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          owner="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::tag must be on main"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        id: api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/api.Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-api:${{ steps.v.outputs.version }}
+            ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-api:latest
+          labels: |
+            org.opencontainers.image.title=ORQIVON API and worker
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - name: Build and push web image
+        id: web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/web.Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-web:${{ steps.v.outputs.version }}
+            ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-web:latest
+          labels: |
+            org.opencontainers.image.title=ORQIVON web
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - name: Attest API image
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-api
+          subject-digest: ${{ steps.api.outputs.digest }}
+          push-to-registry: true
+      - name: Attest web image
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-web
+          subject-digest: ${{ steps.web.outputs.digest }}
+          push-to-registry: true
+
+      - uses: azure/setup-helm@v4
+      - name: Package and push the Helm chart
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          CHART_REPO: oci://ghcr.io/${{ steps.v.outputs.owner }}/charts
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm package infrastructure/helm/agentic-sdlc --version "$VERSION" --app-version "$VERSION" -d dist
+          helm push dist/agentic-sdlc-"$VERSION".tgz "$CHART_REPO"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+          OWNER_LC: ${{ steps.v.outputs.owner }}
+        run: |
+          cat > notes.md <<NOTES
+          ## Install
+
+          \`\`\`bash
+          helm install orqivon oci://ghcr.io/${OWNER_LC}/charts/agentic-sdlc --version ${VERSION} -f my-values.yaml
+          \`\`\`
+
+          Images: \`ghcr.io/${OWNER_LC}/orqivon-api:${VERSION}\`, \`ghcr.io/${OWNER_LC}/orqivon-web:${VERSION}\`
+          (signed build provenance; verify with \`gh attestation verify\`).
+          See CHANGELOG.md for what changed.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/*.tgz --title "ORQIVON $GITHUB_REF_NAME" \
+            --notes-file notes.md --generate-notes --verify-tag

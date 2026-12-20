@@ -5,10 +5,10 @@ fullnameOverride: ""
 
 image:
   api:
-    repository: registry.example.com/agentic-sdlc/api
+    repository: ghcr.io/joyrana/orqivon-api   # published on each release
     tag: ""            # defaults to the chart appVersion
   web:
-    repository: registry.example.com/agentic-sdlc/web
+    repository: ghcr.io/joyrana/orqivon-web
     tag: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
