@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please remove secrets, tokens and customer data from logs and documents.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Upload samples/brd.md to a new project
+        2. Start a delivery run
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: v0.2.0 or a commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run ORQIVON?
+      options: [Docker Compose, Helm on Kubernetes, setup.sh and dev.sh, Other]
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model endpoint
+      description: Provider and model, if the problem involves a model (e.g. Ollama llama3.1, Claude, OpenAI-compatible vLLM).
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      render: text

@@ -7,7 +7,9 @@ specialized agents with humans in charge of every consequential decision.**
 
 [![Watch the product demo](https://img.shields.io/badge/%E2%96%B6%20Watch%20the%20product%20demo-YouTube-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/watch?v=HRkQVjkaygw)
 
-[![CI](https://github.com/joyrana/agentic-sdlc-workspace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joyrana/agentic-sdlc-workspace/actions/workflows/ci.yml)
+[![CI](https://github.com/joyrana/ORQIVON/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joyrana/ORQIVON/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 ![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-durable%20workflows-1C3C3C)
@@ -25,7 +27,8 @@ specialized agents with humans in charge of every consequential decision.**
 
 [Product demo](#product-demo) · [What works](#what-works-today) · [Architecture](#architecture) ·
 [Lifecycle](#delivery-lifecycle) · [Security](#security-model) · [Quick start](#quick-start) ·
-[Quality](#quality-gates) · [ADRs](#architecture-decision-records) · [Roadmap](#roadmap)
+[Quality](#quality-gates) · [ADRs](#architecture-decision-records) · [Roadmap](#roadmap) ·
+[Contributing](#contributing)
 
 </div>
 
@@ -335,8 +338,12 @@ flowchart LR
 
 ### Kubernetes (production)
 
+Install a published release ([releases](docs/operations/releases.md)), or the chart from a checkout:
+
 ```bash
 kubectl -n agentic-sdlc create secret generic agentic-sdlc-secrets --from-literal=DATABASE_URL=...
+helm install asw oci://ghcr.io/joyrana/charts/agentic-sdlc --version <version> -n agentic-sdlc -f my-values.yaml
+# or, from this repository:
 helm install asw infrastructure/helm/agentic-sdlc -n agentic-sdlc -f my-values.yaml
 ```
 
@@ -485,14 +492,21 @@ docs/                     plan, architecture, threat model, testing, ADRs, valid
 
 ## Contributing
 
-- One pull request per milestone, never direct pushes to `main`.
-- [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, `ci:`).
+ORQIVON is open source and contributions are welcome: bug reports, docs, skills, domain packs,
+integrations and features. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+- Discuss larger changes in an issue first; significant decisions get an [ADR](docs/decisions).
+- One pull request per change, never direct pushes to `main`, [Conventional Commits](https://www.conventionalcommits.org).
+- Sign off commits (`git commit -s`, [DCO](CONTRIBUTING.md#developer-certificate-of-origin-dco)).
 - `make check` and `make evals` must pass; baselines are raised in a reviewed change, never lowered to pass.
-- Significant decisions get an ADR; new skills follow the [authoring guide](docs/skills/authoring.md).
+- Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately
+  ([SECURITY.md](SECURITY.md)). Help: [SUPPORT.md](SUPPORT.md). How decisions are made:
+  [GOVERNANCE.md](GOVERNANCE.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
 [Apache License 2.0](LICENSE). Copyright 2026 Joy Rana; see also [NOTICE](NOTICE). Bundled open-source
 components keep their own licences and are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md);
 CI fails if a dependency's licence is not on the allow-list in `scripts/licenses.py`. Models, datasets
-and services you connect keep their own terms.
+and services you connect keep their own terms. The licence does not cover the ORQIVON name; see
+[TRADEMARKS.md](TRADEMARKS.md).
