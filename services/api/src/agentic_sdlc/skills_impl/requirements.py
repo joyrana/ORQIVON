@@ -74,6 +74,12 @@ class _ExtractionSkill(SkillImplementation):
                     raise
                 raise llm_extraction.SectionOutputInvalid(f"model error: {exc}", feedback=False) from exc
 
+        def reference(section: llm_extraction.Section) -> str:
+            if "domain.lookup" not in ctx.manifest.tools:
+                return ""
+            text = "\n".join(b["text"] for b in section.blocks)
+            return str(ctx.tools.call("domain.lookup", text=text).get("reference") or "")
+
         try:
             return llm_extraction.extract(
                 doc["blocks"],
@@ -84,6 +90,7 @@ class _ExtractionSkill(SkillImplementation):
                 max_attempts=ctx.manifest.retry.max_attempts,
                 warnings=ctx.warnings,
                 before_section=lambda _s: ctx.check_deadline(),
+                reference=reference,
             )
         except llm_extraction.ExtractionFailed as exc:
             raise SkillError(str(exc)) from exc

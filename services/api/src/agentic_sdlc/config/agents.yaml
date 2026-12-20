@@ -7,7 +7,7 @@ agents:
   business-analyst:
     name: Business Analyst Agent
     skills: [brd-analysis, transcript-analysis]
-    tools: [documents.read]
+    tools: [documents.read, domain.lookup, domain.ask]
   planner:
     name: Planner Agent
     skills: [backlog-decomposition, effort-estimation, dependency-analysis, change-impact]

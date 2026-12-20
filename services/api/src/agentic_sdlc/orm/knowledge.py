@@ -35,3 +35,20 @@ class KnowledgeSyncState(TimestampMixin, Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class KnowledgeDomainState(TimestampMixin, Base):
+    """Where a domain pack stands in TrustGraph (one shared collection per pack)."""
+
+    __tablename__ = "knowledge_domain_state"
+    __table_args__ = (CheckConstraint("status in ('pending','synced','error')", name="status"),)
+
+    domain: Mapped[str] = mapped_column(String(63), primary_key=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    pack_version: Mapped[str | None] = mapped_column(String(20))
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    triple_count: Mapped[int] = mapped_column(Integer, default=0)
+    active_collection: Mapped[str | None] = mapped_column(String(120))
+    core_ids: Mapped[list[Any]] = mapped_column(default=list)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)

@@ -158,6 +158,10 @@ class Settings(BaseSettings):
     knowledge_core_batch_triples: int = Field(default=5000, ge=100, le=100_000)
     knowledge_max_triples: int = Field(default=500_000, ge=1000)
     knowledge_max_literal_chars: int = Field(default=4000, ge=200)
+    # Extra domain packs (*.yaml) beside the built-in ones, e.g. a firm's own glossary (ADR-0008).
+    knowledge_domain_packs_dir: str | None = None
+    # Characters of domain reference added to each document section the BA agent analyses (0: off).
+    knowledge_domain_reference_chars: int = Field(default=2400, ge=0, le=8000)
 
     # Deployment
     production_deploy_enabled: bool = False
