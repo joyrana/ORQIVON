@@ -39,7 +39,7 @@ dev = [
   "ruff>=0.15",
   "mypy>=1.18",
   "types-PyYAML",
-  "kubernetes-validate>=1.33",  # make helm-check
+  "kubernetes-validate>=1.37.0",  # make helm-check
   "debugpy>=1.8",               # ./dev.sh --debug
 ]
 
