@@ -122,7 +122,7 @@ jobs:
             body=$(tail -n 60 "$f" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error title=$(basename "$f")::${body}"
           done
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: backend-reports
@@ -229,7 +229,7 @@ jobs:
         run: |
           npm run build
           npx playwright test
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-reports
@@ -287,7 +287,7 @@ jobs:
       - if: failure()
         run: cat dev.log || true
       - if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: devscripts-logs
           path: var/logs/
@@ -353,7 +353,7 @@ jobs:
             body=$(tail -n 60 "$f" | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::notice title=$(basename "$f")::${body}"
           done
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compose-logs
