@@ -92,3 +92,39 @@ Alert when `asw_knowledge_sync_error_age_seconds` stays above an hour.
 | "no such flow" | `KNOWLEDGE_TRUSTGRAPH_FLOW` names a running GraphRAG flow |
 | Answers are empty | entity embeddings need TrustGraph's embeddings service in that flow |
 | "graph truncated" | raise `KNOWLEDGE_MAX_TRIPLES` |
+
+## Domain packs (industry knowledge for the BA agent)
+
+A domain pack is industry knowledge a project can opt into: terminology with definitions,
+analyst checklists, and dated market rules with public sources (ADR-0008). ORQIVON ships
+**`equities`** (cash equities: orders, execution, market structure, reference data, post-trade,
+corporate actions, short selling, reporting; US, EU/UK and India rules).
+
+Turn it on for a project:
+
+```bash
+curl -X PATCH .../api/v1/projects/{id} -d '{"expected_version": 3, "domains": ["equities"]}'
+```
+
+What changes:
+
+- **BA agent.** When `brd-analysis` or `transcript-analysis` runs, each document section gets the
+  definitions, checklists and rules for the terms it mentions. The agent uses them to raise open
+  questions, such as "Which time-in-force values must be supported?" or "Which settlement cycle
+  applies in each market?". It never extracts requirements from the pack, and every item still has
+  to quote the document. Set `KNOWLEDGE_DOMAIN_REFERENCE_CHARS=0` to turn this off.
+- **Tools and API.** `domain.lookup` (local) and `domain.ask` (TrustGraph GraphRAG) for agents;
+  `GET /api/v1/knowledge/domains`, `.../domains/{id}`, `.../domains/{id}/lookup?term=IOC`,
+  `.../domains/{id}/graph.nt`, and `POST /api/v1/projects/{id}/knowledge/domain-ask` (audited).
+- **TrustGraph.** The pack is pushed once to a shared collection `orqivon-domain-<id>-<hash>`
+  when a project using it syncs (or `agentic-sdlc knowledge sync-domain equities`).
+
+Packs are reference material, not legal or regulatory advice. Each fact has a jurisdiction, a
+source and an `as_of` date; check it before relying on it.
+
+### Adding your own pack
+
+Write `<id>.yaml` in the same format as `knowledge/domains/equities.yaml`, put it in a directory
+mounted into the API and worker containers, and set `KNOWLEDGE_DOMAIN_PACKS_DIR` to that directory.
+`agentic-sdlc knowledge domains` validates and lists the installed packs. A pack cannot reuse a
+built-in id. Only put material you are allowed to share with every user of the install.

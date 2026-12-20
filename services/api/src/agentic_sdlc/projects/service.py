@@ -37,6 +37,22 @@ def _derive_key(db: Session, name: str) -> str:
     return key
 
 
+def validate_domains(domains: list[str]) -> list[str]:
+    """Known domain pack ids, de-duplicated in order."""
+    from agentic_sdlc.knowledge import domains as packs
+
+    known = packs.available()
+    out: list[str] = []
+    for d in domains:
+        if d not in known:
+            raise ValidationFailed(
+                f"unknown domain pack '{d}'; available: {', '.join(sorted(known)) or 'none'}"
+            )
+        if d not in out:
+            out.append(d)
+    return out
+
+
 def create_project(
     db: Session,
     principal: Principal,
@@ -46,6 +62,7 @@ def create_project(
     description: str = "",
     goals: str = "",
     constraints: dict[str, Any] | None = None,
+    domains: list[str] | None = None,
     is_sample: bool = False,
 ) -> Project:
     if not name.strip():
@@ -60,6 +77,7 @@ def create_project(
         description=description,
         goals=goals,
         constraints=constraints or {},
+        domains=validate_domains(domains or []),
         is_sample=is_sample,
         created_by=principal.user_id,
     )
@@ -103,7 +121,9 @@ def update_project(
 ) -> Project:
     if project.version != expected_version:
         raise Conflict("project was modified by someone else", details={"current_version": project.version})
-    allowed = {"name", "description", "goals", "constraints", "environments", "limits"}
+    allowed = {"name", "description", "goals", "constraints", "environments", "limits", "domains"}
+    if "domains" in changes:
+        changes = {**changes, "domains": validate_domains(changes["domains"])}
     for field, value in changes.items():
         if field in allowed and value is not None:
             setattr(project, field, value)
@@ -117,6 +137,11 @@ def update_project(
         target_id=project.id,
         details={"fields": sorted(k for k in changes if k in allowed)},
     )
+    if "domains" in changes:
+        from agentic_sdlc.knowledge import service as knowledge
+
+        if knowledge.enabled():
+            knowledge.enqueue_sync(db, project.id)
     return project
 
 

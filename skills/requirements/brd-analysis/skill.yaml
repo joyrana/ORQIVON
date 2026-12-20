@@ -1,5 +1,5 @@
 id: brd-analysis
-version: 1.1.0
+version: 1.2.0
 name: BRD analysis
 description: >-
   Extract requirements, business rules, acceptance criteria and open questions from a business
@@ -12,7 +12,7 @@ agents: [business-analyst]
 required_context: [document_version]
 preconditions: [document_normalized]
 postconditions: [quotes_match_blocks, unique_keys]
-tools: [documents.read]
+tools: [documents.read, domain.lookup]
 strategies: [llm, heuristic]
 model:
   task: extraction

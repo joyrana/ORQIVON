@@ -31,6 +31,8 @@ KNOWN_TOOLS = {
     "knowledge.impact",
     "knowledge.gaps",
     "knowledge.ask",
+    "domain.lookup",
+    "domain.ask",
 }
 
 

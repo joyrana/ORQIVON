@@ -250,3 +250,50 @@ def knowledge_ask(ctx: SkillContext, question: str) -> dict[str, Any]:
     from agentic_sdlc.knowledge import service
 
     return service.ask(ctx.db, ctx.execution.project_id, question)
+
+
+# ---------------------------------------------------------------- domain packs (ADR-0008)
+
+
+@tool("domain.lookup")
+def domain_lookup(
+    ctx: SkillContext, term: str | None = None, text: str | None = None, domain: str | None = None
+) -> dict[str, Any]:
+    """Domain knowledge from the packs the caller's project uses (local, no external service).
+
+    term: definitions, checklists and rules for one term. text: everything the text mentions, plus
+    a compact `reference` block for a model prompt.
+    """
+    from agentic_sdlc.core.errors import ValidationFailed
+    from agentic_sdlc.core.settings import get_settings
+    from agentic_sdlc.knowledge import domains
+    from agentic_sdlc.knowledge.service import project_packs
+
+    packs = project_packs(ctx.db, ctx.execution.project_id)
+    if domain is not None:
+        packs = [p for p in packs if p.id == domain]
+    if (term is None) == (text is None):
+        raise ValidationFailed("give exactly one of term or text")
+    concepts: list[dict[str, Any]] = []
+    facts: list[dict[str, Any]] = []
+    for pack in packs:
+        found = (
+            domains.lookup(pack, term)
+            if term is not None
+            else [c for c, _ in domains.match(pack, text or "")]
+        )
+        concepts += [{"domain": pack.id, **c.to_dict()} for c in found]
+        facts += [{"domain": pack.id, **f.to_dict(pack.as_of)} for f in pack.facts_for({c.id for c in found})]
+    out: dict[str, Any] = {"domains": [p.id for p in packs], "concepts": concepts, "facts": facts}
+    if text is not None:
+        limit = get_settings().knowledge_domain_reference_chars
+        out["reference"] = domains.reference(packs, text, max_chars=limit) if limit else ""
+    return out
+
+
+@tool("domain.ask")
+def domain_ask_tool(ctx: SkillContext, question: str, domain: str | None = None) -> dict[str, Any]:
+    """A GraphRAG answer from a domain pack in TrustGraph, subject to the model privacy policy."""
+    from agentic_sdlc.knowledge import service
+
+    return service.domain_ask(ctx.db, ctx.execution.project_id, question, domain=domain)

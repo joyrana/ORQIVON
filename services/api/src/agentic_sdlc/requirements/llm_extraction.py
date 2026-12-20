@@ -58,6 +58,14 @@ Rules you must follow:
   as "missing_detail", and conflicting statements as "contradiction". Set blocking false.
 Respond with JSON only, matching the provided schema."""
 
+DOMAIN_REFERENCE_RULE = """
+A <domain_reference> block may follow the document. It is background from the project's industry
+glossary, not part of the document. Use it only to understand terms and to notice what the document
+leaves unsettled: when a checklist question or market rule there is relevant and the document does
+not answer it, add a question of kind "missing_detail" (or "ambiguity") that cites the document block
+where the topic appears. Never extract requirements, rules or criteria from the reference, never
+quote or cite it, and never copy its numbers or dates into an item."""
+
 # Section size, in characters of block text (about 4 characters per token). Small enough that a 4B
 # model keeps every item in view and its answer fits the output budget.
 SECTION_CHARS = 4000
@@ -594,8 +602,11 @@ def extract(
     max_attempts: int,
     warnings: list[str],
     before_section: Callable[[Section], None] | None = None,
+    reference: Callable[[Section], str] | None = None,
 ) -> dict[str, Any]:
-    """Extract section by section. Raises ExtractionFailed if a section fails every attempt."""
+    """Extract section by section. Raises ExtractionFailed if a section fails every attempt.
+
+    reference, if given, returns domain background for a section (see DOMAIN_REFERENCE_RULE)."""
     parts: list[dict[str, Any]] = []
     for section in sections(blocks):
         if before_section:
@@ -609,6 +620,7 @@ def extract(
                 generate=generate,
                 max_attempts=max_attempts,
                 warnings=warnings,
+                reference=reference(section) if reference else "",
             )
         )
     return merge(parts, blocks, warnings)
@@ -623,8 +635,13 @@ def _extract_section(
     generate: Generate,
     max_attempts: int,
     warnings: list[str],
+    reference: str = "",
 ) -> dict[str, Any]:
     base = _user_message(section, document_kind=document_kind, title=title)
+    system = SYSTEM_PROMPT
+    if reference:
+        base += f"\n<domain_reference>\n{reference}\n</domain_reference>"
+        system = SYSTEM_PROMPT + "\n" + DOMAIN_REFERENCE_RULE
     out_budget = max(MIN_OUTPUT_TOKENS, OUTPUT_PER_INPUT * _size(section.blocks) // 4)
     by_id = {b["block_id"]: norm(b["text"]) for b in section.blocks}
     errors: list[str] = []
@@ -635,7 +652,7 @@ def _extract_section(
         user = base + (_retry_note(feedback) if feedback else "")
         notes: list[str] = []
         try:
-            output = repair(generate(SYSTEM_PROMPT, user, attempt, out_budget), section.blocks, notes)
+            output = repair(generate(system, user, attempt, out_budget), section.blocks, notes)
             problems = _schema_errors(schema, output) or quote_problems(output, by_id) + duplicate_keys(
                 output
             )

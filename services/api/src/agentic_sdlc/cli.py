@@ -46,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     ks = ksub.add_parser("sync", help="push project graphs to TrustGraph now")
     ks.add_argument("--project", action="append", help="project key or id (repeatable); default: all")
     ks.add_argument("--force", action="store_true", help="push even if the graph is unchanged")
+    ksub.add_parser("domains", help="list and validate domain packs")
+    kd = ksub.add_parser("sync-domain", help="push a domain pack to TrustGraph now")
+    kd.add_argument("domain", help="domain pack id, e.g. equities")
+    kd.add_argument("--force", action="store_true")
     ke = ksub.add_parser("export", help="print a project's graph as N-Triples")
     ke.add_argument("project", help="project key or id")
     args = parser.parse_args(argv)
@@ -222,6 +226,17 @@ def _knowledge(args: argparse.Namespace) -> int:
     if args.knowledge_cmd == "ontology":
         print(ontology_turtle(), end="")
         return 0
+    if args.knowledge_cmd == "domains":
+        from agentic_sdlc.knowledge import domains
+
+        try:
+            packs = domains.available()
+        except domains.PackInvalid as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 1
+        for pack in packs.values():
+            print(json.dumps(pack.summary()))
+        return 0
     if args.knowledge_cmd == "export":
         found = project_ids([args.project])
         if not found:
@@ -239,6 +254,13 @@ def _knowledge(args: argparse.Namespace) -> int:
                 print(json.dumps(client.health()))
         except TrustGraphError as err:
             print(f"error: {err}", file=sys.stderr)
+            return 1
+        return 0
+    if args.knowledge_cmd == "sync-domain":
+        try:
+            print(json.dumps({"domain": args.domain, **service.sync_domain(args.domain, force=args.force)}))
+        except TrustGraphError as err:
+            print(json.dumps({"domain": args.domain, "status": "error", "error": str(err)}))
             return 1
         return 0
     failed = 0
