@@ -182,6 +182,22 @@ def _remove(client: TrustGraphClient, collection: str | None, core_ids: list[str
         logger.warning("knowledge cleanup of %s deferred: %s", collection, exc)
 
 
+def remove_project_graph(state: KnowledgeSyncState, *, client: TrustGraphClient | None = None) -> None:
+    """Delete a project's graph from TrustGraph. Unlike `_remove`, failures are raised: a project is
+    not deleted while a copy of its graph may remain."""
+    own = client is None
+    client = client or TrustGraphClient(get_settings())
+    try:
+        for core_id in state.core_ids or []:
+            client.unload_core(core_id)
+            client.delete_core(core_id)
+        if state.active_collection:
+            client.delete_collection(state.active_collection)
+    finally:
+        if own:
+            client.close()
+
+
 def sync_project(
     project_id: uuid.UUID, *, force: bool = False, client: TrustGraphClient | None = None
 ) -> dict[str, Any]:

@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agentic_sdlc.audit import service as audit
-from agentic_sdlc.auth.service import Principal
+from agentic_sdlc.auth.service import Principal, ensure_writable
 from agentic_sdlc.core.db import utcnow
 from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, PolicyViolation, ValidationFailed
 from agentic_sdlc.core.hashing import content_hash
@@ -33,6 +33,7 @@ from agentic_sdlc.orm import (
     ArchitectureProposal,
     ArtifactRevision,
     ImplementationPlan,
+    Project,
     Release,
 )
 from agentic_sdlc.workflows import jobs
@@ -189,6 +190,9 @@ def decide(
             "you do not hold a role that can decide this approval",
             details={"required_roles": req.required_roles},
         )
+    project = db.get(Project, req.project_id)
+    if project is not None:
+        ensure_writable(project)
     if req.status != "pending":
         raise Conflict(f"approval request is {req.status}", details={"status": req.status})
     if req.expires_at is not None and req.expires_at < utcnow():

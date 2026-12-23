@@ -33,6 +33,14 @@ def main(argv: list[str] | None = None) -> int:
     rs = sub.add_parser("restore", help="restore a backup into this installation")
     rs.add_argument("archive")
     rs.add_argument("--force", action="store_true", help="replace a non-empty database and data directory")
+    sub.add_parser("maintenance", help="apply retention now (workers do this daily)")
+    xu = sub.add_parser("export-user", help="print everything held about a person (JSON)")
+    xu.add_argument("user", help="email or user id")
+    eu = sub.add_parser("erase-user", help="permanently remove a person's identity")
+    eu.add_argument("user", help="email or user id")
+    eu.add_argument("--yes", action="store_true", help="confirm: this cannot be undone")
+    ax = sub.add_parser("audit-export", help="print the audit trail as JSON Lines")
+    ax.add_argument("--after", type=int, default=0, help="only events with a greater id")
     adv = sub.add_parser("advisories", help="mirror OSV advisories for offline dependency scanning")
     asub = adv.add_subparsers(dest="advisories_cmd", required=True)
     syn = asub.add_parser("sync", help="download and swap in the advisory exports")
@@ -56,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "knowledge":
         return _knowledge(args)
+
+    if args.cmd in {"maintenance", "export-user", "erase-user", "audit-export"}:
+        return _lifecycle(args)
 
     if args.cmd == "advisories":
         from pathlib import Path
@@ -196,10 +207,6 @@ def main(argv: list[str] | None = None) -> int:
     return 1
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
-
-
 def _knowledge(args: argparse.Namespace) -> int:
     import contextlib
     import uuid
@@ -271,3 +278,39 @@ def _knowledge(args: argparse.Namespace) -> int:
             failed += 1
             print(json.dumps({"project_id": str(pid), "status": "error", "error": str(err)}))
     return 1 if failed else 0
+
+
+def _lifecycle(args: argparse.Namespace) -> int:
+    from agentic_sdlc.audit import export
+    from agentic_sdlc.core.db import session_scope
+    from agentic_sdlc.core.errors import DomainError
+    from agentic_sdlc.lifecycle import retention, users
+
+    if args.cmd == "maintenance":
+        print(json.dumps(retention.run_maintenance()))
+        return 0
+    if args.cmd == "audit-export":
+        after = args.after
+        while True:
+            with session_scope() as db:
+                rows = export.export_page(db, after=after, limit=5000)
+            if not rows:
+                return 0
+            sys.stdout.write(export.to_jsonl(rows))
+            after = rows[-1]["id"]
+    if args.cmd == "erase-user" and not args.yes:
+        print("error: erasure cannot be undone; pass --yes to confirm", file=sys.stderr)
+        return 2
+    try:
+        with session_scope() as db:
+            user = users.find_user(db, args.user)
+            result = users.export_user(db, user) if args.cmd == "export-user" else users.erase_user(db, user)
+    except DomainError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

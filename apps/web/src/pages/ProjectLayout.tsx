@@ -1,6 +1,15 @@
-import { Badge, Text, Tooltip, makeStyles, mergeClasses, tokens } from "@fluentui/react-components";
+import {
+  Badge,
+  MessageBar,
+  MessageBarBody,
+  Text,
+  Tooltip,
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from "@fluentui/react-components";
 import { useQuery } from "@tanstack/react-query";
-import { NavLink, Outlet, useParams } from "react-router-dom";
+import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { api, unwrap } from "../api/client";
 import { useProjectEvents } from "../api/events";
 import { DeliveryRail } from "../components/DeliveryRail";
@@ -131,6 +140,14 @@ export function ProjectLayout() {
               </Badge>
             </Tooltip>
           </div>
+          {project.deletion_due_at && (
+            <MessageBar intent="warning">
+              <MessageBarBody>
+                {`This project is read-only and will be permanently deleted on ${new Date(project.deletion_due_at).toLocaleString()}. `}
+                <Link to="settings">Cancel the deletion in Settings</Link>
+              </MessageBarBody>
+            </MessageBar>
+          )}
           <DeliveryRail
             stage={active_run?.stage as string | undefined}
             status={active_run?.status as string | undefined}
