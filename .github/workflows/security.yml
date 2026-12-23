@@ -79,7 +79,7 @@ jobs:
       - name: Scan
         run: |
           mkdir -p out && docker save "orqivon-$NAME:scan" -o out/image.tar
-          docker run --rm --user "$(id -u)" -e GRYPE_DB_CACHE_DIR=/out/db -v "$PWD/out:/out" \
+          docker run --rm --user "$(id -u)" -e GRYPE_DB_CACHE_DIR=/out/db -e TMPDIR=/out -v "$PWD/out:/out" \
             ghcr.io/anchore/grype:v0.122.1 docker-archive:/out/image.tar \
             --only-fixed --fail-on high -o table -o sarif=/out/grype.sarif
         env:
