@@ -57,6 +57,10 @@ class OidcProvider(BaseModel):
     allowed_email_domains: list[str] = Field(default_factory=list)  # empty: any domain
     auto_provision: bool = True  # create users on first sign-in (otherwise SCIM/admin only)
     link_by_email: bool = False  # attach first sign-in to an existing user with the same email
+    # How ID tokens from this provider show that a second factor was checked: any of these `amr` or
+    # `acr` values. acr values are also requested when a person has to authenticate again.
+    mfa_amr_values: list[str] = Field(default_factory=lambda: ["mfa"])
+    mfa_acr_values: list[str] = Field(default_factory=list)
     clock_skew_s: int = Field(default=60, ge=0, le=300)
 
     @field_validator("name")

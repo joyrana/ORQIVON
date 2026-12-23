@@ -53,3 +53,8 @@ class RateLimited(DomainError):
 class BudgetExceeded(DomainError):
     status_code = 409
     code = "budget_exceeded"
+
+
+class MfaRequired(DomainError):
+    status_code = 403
+    code = "mfa_required"

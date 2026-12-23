@@ -61,6 +61,28 @@ describe("ApprovalsPage", () => {
   });
 });
 
+it("sends the approver to the identity provider when a second factor is needed", async () => {
+  const approval = {
+    ...base,
+    id: "x3",
+    gate: "release_staging",
+    can_decide: true,
+    cannot_decide_reason: null,
+    mfa_required: true,
+  };
+  const provider = { name: "corp", display_name: "Corp SSO", login_url: "/api/v1/auth/oidc/corp/login" };
+  renderWith([approval]);
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL) =>
+    (input as Request).url.includes("/auth/providers")
+      ? new Response(JSON.stringify({ providers: [provider], token_sign_in: true }))
+      : new Response(JSON.stringify([approval])),
+  ) as typeof fetch;
+  const link = await screen.findByRole("link", { name: "Confirm with Corp SSO" });
+  expect(link.getAttribute("href")).toContain("/oidc/corp/login?step_up=true&return_to=");
+  expect(screen.queryByRole("button", { name: /Approve/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
+});
+
 describe("StrategyBadge", () => {
   it("labels non-model output honestly", () => {
     render(
