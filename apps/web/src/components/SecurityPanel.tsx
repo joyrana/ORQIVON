@@ -64,8 +64,8 @@ const useStyles = makeStyles({
 export function SecurityPanel({ projectId, runId }: { projectId: string; runId: string }) {
   const s = useStyles();
   const scans = useEvidence<SecurityScanT[]>(projectId, `security-scans?run_id=${runId}`);
-  const { rolesIn } = useAuth();
-  const canAccept = rolesIn(projectId).some((r) => r === "project_owner" || r === "release_approver");
+  const { can } = useAuth();
+  const canAccept = can(projectId, "security.accept_risk");
   const [accepting, setAccepting] = useState<SecurityFinding | null>(null);
   if (scans.error) return <ErrorNotice error={scans.error} />;
   const latest = scans.data?.[0];

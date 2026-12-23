@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agentic_sdlc.core.db import Base, IdMixin, TimestampMixin
@@ -32,6 +32,7 @@ class ApprovalRequest(IdMixin, TimestampMixin, Base):
     artifact_version: Mapped[int] = mapped_column(Integer)
     content_hash: Mapped[str] = mapped_column(String(64))
     required_roles: Mapped[list[Any]] = mapped_column(default=list)
+    required_approvals: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     # pending | approved | rejected | changes_requested | stale | cancelled
     status: Mapped[str] = mapped_column(String(30), default="pending", index=True)
     policy_checks: Mapped[list[Any]] = mapped_column(default=list)
@@ -41,9 +42,10 @@ class ApprovalRequest(IdMixin, TimestampMixin, Base):
 
 class ApprovalDecision(IdMixin, TimestampMixin, Base):
     __tablename__ = "approval_decisions"
+    __table_args__ = (UniqueConstraint("request_id", "approver_id"),)
 
     request_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("approval_requests.id", ondelete="CASCADE"), unique=True
+        ForeignKey("approval_requests.id", ondelete="CASCADE"), index=True
     )
     approver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     approver_role: Mapped[str] = mapped_column(String(40))

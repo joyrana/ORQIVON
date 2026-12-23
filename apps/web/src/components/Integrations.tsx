@@ -238,8 +238,8 @@ export function ConfluenceImport({ projectId }: { projectId: string }) {
 export function IntegrationsForm({ projectId }: { projectId: string }) {
   const s = useStyles();
   const qc = useQueryClient();
-  const { rolesIn } = useAuth();
-  const canEdit = rolesIn(projectId).includes("project_owner");
+  const { can } = useAuth();
+  const canEdit = can(projectId, "project.update");
   const q = useIntegrations(projectId);
   const [draft, setDraft] = useState<IntegrationsState["config"] | null>(null);
   const save = useMutation({

@@ -13,13 +13,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agentic_sdlc.audit import service as audit
+from agentic_sdlc.auth.custom import role_names
 from agentic_sdlc.auth.service import Principal
 from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from agentic_sdlc.core.gitenv import git_env
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.events import service as events
 from agentic_sdlc.orm import Membership, Project, ProjectRepository, User
-from agentic_sdlc.orm.identity import ROLES
 
 _KEY_RE = re.compile(r"^[A-Z][A-Z0-9]{1,9}$")
 
@@ -161,8 +161,8 @@ def update_project(
 
 
 def add_member(db: Session, principal: Principal, project: Project, *, email: str, role: str) -> Membership:
-    if role not in ROLES:
-        raise ValidationFailed(f"unknown role '{role}'", details={"allowed": list(ROLES)})
+    if role not in role_names():
+        raise ValidationFailed(f"unknown role '{role}'", details={"allowed": list(role_names())})
     user = db.scalar(select(User).where(User.email == email.lower()))
     if user is None:
         raise NotFound("user not found")

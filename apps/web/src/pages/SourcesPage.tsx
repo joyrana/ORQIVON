@@ -70,8 +70,8 @@ const useStyles = makeStyles({
 export function SourcesPage() {
   const s = useStyles();
   const { projectId = "" } = useParams();
-  const { rolesIn } = useAuth();
-  const canUpload = rolesIn(projectId).some((r) => r === "project_owner" || r === "engineer");
+  const { can } = useAuth();
+  const canUpload = can(projectId, "document.upload");
   const docs = useQuery({
     queryKey: ["project", projectId, "documents"],
     queryFn: () =>

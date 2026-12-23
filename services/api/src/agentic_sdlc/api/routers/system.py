@@ -12,6 +12,9 @@ from sqlalchemy import select, text
 from agentic_sdlc import __version__
 from agentic_sdlc.api.deps import DB, CurrentPrincipal
 from agentic_sdlc.api.schemas import DevUser, MeOut, SystemInfo
+from agentic_sdlc.auth.custom import BUILT_IN_GATES, gate_rule
+from agentic_sdlc.auth.policy import permissions_for, scope_allows
+from agentic_sdlc.auth.service import Principal
 from agentic_sdlc.core.errors import Forbidden
 from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import get_settings
@@ -212,6 +215,15 @@ def dev_users() -> list[DevUser]:
     ]
 
 
+def _permissions(principal: Principal, roles: set[str]) -> list[str]:
+    allowed = {
+        p for p in permissions_for(roles, is_admin=principal.is_admin) if scope_allows(principal.scope, p)
+    }
+    if principal.scope == "full":
+        allowed |= {f"approve.{gate}" for gate in BUILT_IN_GATES if roles & set(gate_rule(gate).roles)}
+    return sorted(allowed)
+
+
 @router.get("/me", response_model=MeOut)
 def me(db: DB, principal: CurrentPrincipal) -> MeOut:
     roles: dict[str, list[str]] = defaultdict(list)
@@ -224,4 +236,5 @@ def me(db: DB, principal: CurrentPrincipal) -> MeOut:
         display_name=principal.display_name,
         is_admin=principal.is_admin,
         project_roles=dict(roles),
+        project_permissions={pid: _permissions(principal, set(held)) for pid, held in roles.items()},
     )

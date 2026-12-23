@@ -12,7 +12,7 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import { Key20Regular, SignOut20Regular } from "@fluentui/react-icons";
+import { Key20Regular, PeopleSettings20Regular, SignOut20Regular } from "@fluentui/react-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 import { api, unwrap } from "../api/client";
@@ -110,6 +110,11 @@ export function AppShell() {
                 <MenuItem icon={<Key20Regular />} onClick={() => void navigate("/tokens")}>
                   API tokens
                 </MenuItem>
+                {me.is_admin && (
+                  <MenuItem icon={<PeopleSettings20Regular />} onClick={() => void navigate("/admin")}>
+                    Administration
+                  </MenuItem>
+                )}
                 <MenuItem icon={<SignOut20Regular />} onClick={signOut}>
                   Sign out
                 </MenuItem>

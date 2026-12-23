@@ -113,8 +113,10 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
       </div>
       <Text>{a.requested_action}</Text>
       <Text className={s.muted}>
-        Decided by: {a.required_roles.map((r) => r.replace(/_/g, " ")).join(" or ")} ·{" "}
-        <Link to={gate.link}>Review the artifact</Link>
+        Decided by: {a.required_roles.map((r) => r.replace(/_/g, " ")).join(" or ")}
+        {a.required_approvals > 1 &&
+          ` · ${a.approvals_given} of ${a.required_approvals} approvals, from different people`}{" "}
+        · <Link to={gate.link}>Review the artifact</Link>
       </Text>
       {d && (
         <Text>

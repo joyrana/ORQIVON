@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from agentic_sdlc.api.deps import DB, CurrentPrincipal, project_permission
 from agentic_sdlc.audit import service as audit
+from agentic_sdlc.auth.custom import gate_rule
 from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, PolicyViolation
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.orm import Deployment, Project, Release
@@ -80,8 +81,8 @@ def get_release(release_id: uuid.UUID, project: Read, db: DB) -> dict[str, Any]:
 def manual_rollback(
     release_id: uuid.UUID, body: RollbackIn, project: Read, db: DB, principal: CurrentPrincipal
 ) -> dict[str, Any]:
-    if "release_approver" not in principal.roles_in(db, project.id):
-        raise Forbidden("only a release approver can roll back a deployment")
+    if not principal.roles_in(db, project.id) & set(gate_rule("release_staging").roles):
+        raise Forbidden("only someone who approves staging releases can roll back a deployment")
     r = db.get(Release, release_id)
     if r is None or r.project_id != project.id:
         raise NotFound("release not found")

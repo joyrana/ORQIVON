@@ -54,6 +54,8 @@ approval records, audit log, deployment targets.
 | T32 | A leaked API token | Read or write scope, optional single project, enforced expiry, last use shown, revocable; no token can approve, manage members, accept risks, delete projects or mint tokens | Verified by tests (`test_token_scopes_mfa.py`) |
 | T33 | An approver's stolen or unattended session | `APPROVAL_MFA_GATES` requires a second factor within a set time, proven by signed ID-token claims (`amr`/`acr` and `auth_time`); missing proof refuses | Verified by tests; off by default, and it depends on the identity provider's claims (residual) |
 | T34 | Someone reads or alters files in storage directly | Optional envelope encryption (AES-256-GCM, master key in Vault or KMS), bound to the file's key so files cannot be swapped; every read checks the content hash, encrypted or not | Verified by tests (`test_storage.py`); off by default, and the database holds extracted text (residual) |
+| T35 | Forged, replayed or redirected sign-in answers | SAML: signed assertions only, library checks in strict mode plus our own for request binding and audience; one use per sign-in; every sign-in bound to the browser by an HttpOnly cookie | Verified by tests (`test_saml.py`, 16 attacks); not yet tried against commercial providers (residual) |
+| T36 | An administrator abuses or loses control of the workspace | Administrators cannot approve or change deliverables; changes need a session, are audited, and nobody can remove their own access; release gates can require several people | Verified by tests (`test_admin_and_policy.py`) |
 
 ## Residual risks (honest list)
 

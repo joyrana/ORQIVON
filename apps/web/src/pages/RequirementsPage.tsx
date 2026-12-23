@@ -190,8 +190,8 @@ function SourceRef({ locator, quote }: { locator: Record<string, unknown>; quote
 
 function RequirementCard({ req, projectId }: { req: Requirement; projectId: string }) {
   const s = useStyles();
-  const { rolesIn } = useAuth();
-  const canEdit = rolesIn(projectId).some((r) => ["project_owner", "engineer", "reviewer"].includes(r));
+  const { can } = useAuth();
+  const canEdit = can(projectId, "requirement.edit");
   const qc = useQueryClient();
   const [adding, setAdding] = useState("");
   const add = useMutation({
@@ -387,8 +387,8 @@ function CriterionRow({ c, projectId, canEdit }: { c: Criterion; projectId: stri
 
 function QuestionCard({ q, projectId }: { q: Question; projectId: string }) {
   const s = useStyles();
-  const { rolesIn } = useAuth();
-  const canResolve = rolesIn(projectId).some((r) => ["project_owner", "engineer", "reviewer"].includes(r));
+  const { can } = useAuth();
+  const canResolve = can(projectId, "question.resolve");
   const qc = useQueryClient();
   const [resolution, setResolution] = useState("");
   const resolve = useMutation({

@@ -1,12 +1,14 @@
 """Role → permission policy. Deny by default: a permission not listed for a role is not granted.
 
-Approval decisions are *not* in this table; gate policies live in `approvals.policy` and also
-require a human principal.
+Operators can add roles (see `auth.custom`). Approval decisions are *not* in this table: which roles decide
+a gate is in `auth.custom`, and deciding always needs a human principal.
 """
 
 from __future__ import annotations
 
 from typing import Final
+
+from agentic_sdlc.auth.custom import custom_permissions
 
 READ_ALL: Final = {
     "project.read",
@@ -66,7 +68,8 @@ ADMIN_PERMISSIONS: Final = frozenset(READ_ALL | {"project.members.manage", "proj
 def permissions_for(roles: set[str], *, is_admin: bool) -> frozenset[str]:
     granted: set[str] = set()
     for role in roles:
-        granted |= ROLE_PERMISSIONS.get(role, frozenset())
+        custom = custom_permissions(role)
+        granted |= ROLE_PERMISSIONS.get(role, frozenset()) if custom is None else READ_ALL | custom
     if is_admin:
         granted |= ADMIN_PERMISSIONS
     return frozenset(granted)

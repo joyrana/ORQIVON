@@ -30,6 +30,7 @@ const ProjectSettings = lazy(() =>
   import("./pages/ProjectSettings").then((m) => ({ default: m.ProjectSettings })),
 );
 
+const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })));
 const TokensPage = lazy(() => import("./pages/TokensPage").then((m) => ({ default: m.TokensPage })));
 
 const page = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <ProjectsPage /> },
       { path: "tokens", element: page(<TokensPage />) },
+      { path: "admin", element: page(<AdminPage />) },
       { path: "capabilities", element: page(<CapabilitiesPage />) },
       {
         path: "projects/:projectId",

@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session
 
 from agentic_sdlc.audit import service as audit
 from agentic_sdlc.auth.directory import new_user, sync_roles
-from agentic_sdlc.auth.identity import OidcProvider, identity_config
+from agentic_sdlc.auth.identity import OidcProvider, SamlProvider, identity_config
 from agentic_sdlc.auth.service import hash_token, issue_token
 from agentic_sdlc.core.db import utcnow
 from agentic_sdlc.core.errors import NotFound, PolicyViolation, Unauthorized
@@ -147,21 +147,58 @@ def provider_or_404(name: str) -> OidcProvider:
     return p
 
 
-def begin_login(db: Session, provider: str, return_to: str | None, *, step_up: bool = False) -> str:
-    """`step_up` asks the provider to authenticate the person again, with a second factor."""
-    p = provider_or_404(provider)
-    meta = discovery(p)
-    state, nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(32), secrets.token_urlsafe(64)
+def new_state() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def remember(
+    db: Session,
+    provider: str,
+    state: str,
+    *,
+    nonce: str,
+    verifier: str,
+    return_to: str | None,
+    browser: str,
+) -> None:
+    """Store a pending sign-in. `browser` is the value of a cookie set on the same response: without it, an
+    attacker could start a sign-in and have a victim finish it, signed in as the attacker."""
     db.add(
         OidcLoginState(
             state_hash=hash_token(state),
-            provider=p.name,
+            provider=provider,
             nonce=nonce,
             code_verifier=verifier,
             return_to=_safe_return_to(return_to),
+            browser_hash=hash_token(browser),
             expires_at=utcnow() + STATE_TTL,
         )
     )
+
+
+def consume_state(db: Session, provider: str, state: str, browser: str | None) -> OidcLoginState:
+    row = db.scalar(
+        select(OidcLoginState).where(OidcLoginState.state_hash == hash_token(state)).with_for_update()
+    )
+    if row is None or row.provider != provider:
+        raise SignInDenied("this sign-in link is invalid or was already used")
+    db.delete(row)  # single use, even if the rest fails
+    db.flush()
+    if row.expires_at < utcnow():
+        raise SignInDenied("this sign-in took too long; start again")
+    if not browser or not secrets.compare_digest(row.browser_hash or "", hash_token(browser)):
+        raise SignInDenied("this sign-in was started in another browser, or cookies are blocked")
+    return row
+
+
+def begin_login(
+    db: Session, provider: str, return_to: str | None, *, browser: str, step_up: bool = False
+) -> str:
+    """`step_up` asks the provider to authenticate the person again, with a second factor."""
+    p = provider_or_404(provider)
+    meta = discovery(p)
+    state, nonce, verifier = new_state(), secrets.token_urlsafe(32), secrets.token_urlsafe(64)
+    remember(db, p.name, state, nonce=nonce, verifier=verifier, return_to=return_to, browser=browser)
     query = {
         "response_type": "code",
         "client_id": p.client_id,
@@ -212,7 +249,13 @@ def _exchange(p: OidcProvider, code: str, verifier: str) -> dict[str, Any]:
 
 
 def complete_login(
-    db: Session, provider: str, code: str | None, state: str | None, error: str | None
+    db: Session,
+    provider: str,
+    code: str | None,
+    state: str | None,
+    error: str | None,
+    *,
+    browser: str | None,
 ) -> tuple[str, str]:
     """Returns (platform session token, return_to)."""
     p = provider_or_404(provider)
@@ -220,19 +263,22 @@ def complete_login(
         raise SignInDenied(f"the identity provider reported: {error[:100]}")
     if not code or not state:
         raise SignInDenied("missing code or state")
-    row = db.scalar(
-        select(OidcLoginState).where(OidcLoginState.state_hash == hash_token(state)).with_for_update()
-    )
-    if row is None or row.provider != p.name:
-        raise SignInDenied("this sign-in link is invalid or was already used")
-    db.delete(row)  # single use, even if the rest fails
-    db.flush()
-    if row.expires_at < utcnow():
-        raise SignInDenied("this sign-in took too long; start again")
+    row = consume_state(db, p.name, state, browser)
     tokens = _exchange(p, code, row.code_verifier)
     claims = validate_id_token(p, tokens["id_token"], row.nonce)
+    return finish_login(db, p, claims, mfa_at=mfa_time(p, claims), return_to=row.return_to)
+
+
+def finish_login(
+    db: Session,
+    p: OidcProvider | SamlProvider,
+    claims: dict[str, Any],
+    *,
+    mfa_at: datetime | None,
+    return_to: str,
+) -> tuple[str, str]:
+    """From verified claims to a session, for OpenID Connect and SAML alike."""
     user = _resolve_user(db, p, claims)
-    mfa_at = mfa_time(p, claims)
     _, session = issue_token(
         db,
         user,
@@ -249,7 +295,7 @@ def complete_login(
         target_id=user.id,
         details={"provider": p.name, "subject": claims["sub"], "mfa": mfa_at is not None},
     )
-    return session, row.return_to
+    return session, return_to
 
 
 def mfa_time(p: OidcProvider, claims: dict[str, Any]) -> datetime | None:
@@ -272,7 +318,7 @@ def mfa_time(p: OidcProvider, claims: dict[str, Any]) -> datetime | None:
         return None
 
 
-def _resolve_user(db: Session, p: OidcProvider, claims: dict[str, Any]) -> User:
+def _resolve_user(db: Session, p: OidcProvider | SamlProvider, claims: dict[str, Any]) -> User:
     email = str(claims.get(p.email_claim) or "").strip().lower()
     if p.require_email_verified and claims.get("email_verified") is not True:
         raise SignInDenied("your email address is not verified with the identity provider")

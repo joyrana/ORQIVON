@@ -318,13 +318,13 @@ export function ArchitecturePage() {
 
 function EditProposal({ projectId, detail }: { projectId: string; detail: Detail }) {
   const s = useStyles();
-  const { rolesIn } = useAuth();
+  const { can } = useAuth();
   const qc = useQueryClient();
   const c = detail.proposal.content;
   const [option, setOption] = useState(c.recommended_option);
   const [rationale, setRationale] = useState(c.decision_rationale);
   const canEdit =
-    rolesIn(projectId).some((r) => r === "project_owner" || r === "engineer") &&
+    can(projectId, "architecture.edit") &&
     ["in_review", "changes_requested"].includes(detail.proposal.status);
   const save = useMutation({
     mutationFn: () =>
@@ -450,7 +450,7 @@ function summarize(v: unknown): string {
 
 function PlanPanel({ projectId, plan }: { projectId: string; plan: NonNullable<Detail["plan"]> }) {
   const s = useStyles();
-  const { rolesIn } = useAuth();
+  const { can } = useAuth();
   const qc = useQueryClient();
   const [remove, setRemove] = useState<string[]>([]);
   const [reason, setReason] = useState("");
@@ -467,7 +467,7 @@ function PlanPanel({ projectId, plan }: { projectId: string; plan: NonNullable<D
       void qc.invalidateQueries({ queryKey: ["project", projectId] });
     },
   });
-  const canNarrow = rolesIn(projectId).includes("project_owner") && plan.status === "in_review";
+  const canNarrow = can(projectId, "project.update") && plan.status === "in_review";
   return (
     <section className={s.section} aria-labelledby="plan-h">
       <Text as="h2" id="plan-h" size={400} weight="semibold">

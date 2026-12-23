@@ -5,7 +5,7 @@ import { lightTheme } from "../theme";
 import { BacklogSync, IntegrationsForm, type IntegrationsState } from "./Integrations";
 
 const roles = { current: ["project_owner"] };
-vi.mock("../auth", () => ({ useAuth: () => ({ rolesIn: () => roles.current }) }));
+vi.mock("../auth", () => ({ useAuth: () => ({ can: () => roles.current.includes("project_owner") }) }));
 
 function renderWith(state: IntegrationsState, ui: React.ReactElement) {
   globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(state), { status: 200 })) as typeof fetch;
