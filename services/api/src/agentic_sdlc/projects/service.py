@@ -53,6 +53,15 @@ def validate_domains(domains: list[str]) -> list[str]:
     return out
 
 
+def validate_limits(limits: dict[str, Any]) -> None:
+    """Numeric limits (max_*) must be usable numbers: a bad value would only surface in a later run."""
+    for key, value in limits.items():
+        if not key.startswith("max_"):
+            continue
+        if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value < float("inf"):
+            raise ValidationFailed(f"limit '{key}' must be a number of 0 or more")
+
+
 def create_project(
     db: Session,
     principal: Principal,
@@ -126,6 +135,8 @@ def update_project(
     if project.version != expected_version:
         raise Conflict("project was modified by someone else", details={"current_version": project.version})
     allowed = {"name", "description", "goals", "constraints", "environments", "limits", "domains"}
+    if changes.get("limits") is not None:
+        validate_limits(changes["limits"])
     if "domains" in changes:
         changes = {**changes, "domains": validate_domains(changes["domains"])}
     for field, value in changes.items():

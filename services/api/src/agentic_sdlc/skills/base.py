@@ -58,6 +58,7 @@ class BudgetTracker:
     counters: dict[str, Any] = field(default_factory=dict)
     started_monotonic: float = field(default_factory=time.monotonic)
     on_change: Callable[[dict[str, Any]], None] | None = None
+    monthly: Callable[[float], None] | None = None  # models.spend.monthly_guard
 
     def _get(self, key: str) -> float:
         return float(self.counters.get(key, 0))
@@ -71,6 +72,8 @@ class BudgetTracker:
             raise BudgetExceeded("token budget exhausted", details={"limit": self.limits.max_tokens})
         if self._get("cost_usd") + estimated_cost > self.limits.max_cost_usd:
             raise BudgetExceeded("cost budget exhausted", details={"limit": self.limits.max_cost_usd})
+        if self.monthly:
+            self.monthly(estimated_cost)
         self.check_time()
 
     def check_time(self) -> None:

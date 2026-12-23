@@ -84,8 +84,26 @@ const LIMITS: { key: string; label: string; hint: string }[] = [
   { key: "max_model_calls", label: "Model calls per run", hint: "Across all agents" },
   { key: "max_tokens", label: "Tokens per run", hint: "Input plus output" },
   { key: "max_cost_usd", label: "Cost per run (USD)", hint: "Self-hosted models report 0" },
+  {
+    key: "max_cost_usd_per_month",
+    label: "Cost per month (USD)",
+    hint: "The whole project, per calendar month",
+  },
   { key: "max_wall_clock_s", label: "Active time per run (s)", hint: "Excludes time waiting for people" },
 ];
+
+/** The form's numbers over the stored limits. Settings this form doesn't show (model_privacy) are kept. */
+export function mergeLimits(stored: Record<string, unknown>, form: Record<string, string>) {
+  const shown = new Set(LIMITS.map((l) => l.key));
+  return {
+    ...Object.fromEntries(Object.entries(stored).filter(([k]) => !shown.has(k))),
+    ...Object.fromEntries(
+      Object.entries(form)
+        .filter(([k, v]) => shown.has(k) && v.trim() !== "")
+        .map(([k, v]) => [k, Number(v)]),
+    ),
+  };
+}
 
 function LimitsForm({ projectId }: { projectId: string }) {
   const s = useStyles();
@@ -102,11 +120,7 @@ function LimitsForm({ projectId }: { projectId: string }) {
           params: { path: { project_id: projectId } },
           body: {
             expected_version: project.version,
-            limits: Object.fromEntries(
-              Object.entries(values)
-                .filter(([, v]) => v.trim() !== "")
-                .map(([k, v]) => [k, Number(v)]),
-            ),
+            limits: mergeLimits(project.limits ?? {}, values),
           },
         }),
       ),
@@ -118,7 +132,10 @@ function LimitsForm({ projectId }: { projectId: string }) {
       <Text as="h2" id="limits-h" size={400} weight="semibold">
         Workflow limits
       </Text>
-      <Text>Empty fields use the workspace defaults. Exceeding a limit escalates the run to a person.</Text>
+      <Text>
+        Empty fields use the workspace defaults; the monthly cost has none. Exceeding a limit escalates the
+        run to a person.
+      </Text>
       <form
         className={s.form}
         onSubmit={(e) => {
