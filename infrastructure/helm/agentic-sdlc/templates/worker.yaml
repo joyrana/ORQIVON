@@ -33,7 +33,7 @@ spec:
       terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
       containers:
         - name: worker
-          image: {{ include "asw.apiImage" . }}
+          image: {{ include "asw.workerImage" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["agentic-sdlc", "worker"]
           env:

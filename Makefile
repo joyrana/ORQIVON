@@ -10,13 +10,12 @@ dev:              ## run API, worker and web together (see ./dev.sh --help)
 	./dev.sh
 
 setup:            ## install backend (editable) and frontend dependencies
-	python3 -m venv $(VENV)
-	$(PY) -m pip install -e "$(API)[dev]"
+	VENV=$(VENV) scripts/sync-python.sh dev
 	cd $(WEB) && npm ci
 
 sandbox-toolchain: ## minimal Python toolchain visible inside the sandbox (needs root)
 	python3 -m venv /opt/asw-sandbox
-	/opt/asw-sandbox/bin/pip install --quiet pytest
+	/opt/asw-sandbox/bin/pip install --quiet "pytest==9.2.0"  # as infrastructure/docker/sandbox.Dockerfile
 	# Readable by everyone, writable only by root: no ACLs inherited from /opt (seen on CI runners).
 	chown -R root:root /opt/asw-sandbox
 	if command -v setfacl >/dev/null; then setfacl -R -b /opt/asw-sandbox; fi

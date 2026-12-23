@@ -33,6 +33,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# What the worker image adds: the namespace sandbox runs Python suites with the image's interpreter.
+sandbox = ["pytest>=8.4"]
 dev = [
   "pytest>=8.4",
   "pytest-cov>=6",

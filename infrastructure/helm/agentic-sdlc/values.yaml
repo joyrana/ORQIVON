@@ -7,6 +7,9 @@ image:
   api:
     repository: ghcr.io/joyrana/orqivon-api   # published on each release
     tag: ""            # defaults to the chart appVersion
+  worker:              # the API image plus the sandbox's Python test toolchain
+    repository: ghcr.io/joyrana/orqivon-worker
+    tag: ""
   web:
     repository: ghcr.io/joyrana/orqivon-web
     tag: ""
