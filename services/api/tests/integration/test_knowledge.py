@@ -323,7 +323,7 @@ class FakeTrustGraph:
             return httpx.Response(200, json={"vectors": [[[0.0, 1.0]] for _ in body["texts"]]})
         elif op == "graph-rag":
             return httpx.Response(200, json={"response": f"answer from {body['collection']}"})
-        elif op == "sparql-query":
+        elif op == "sparql":
             n = min(self.triples(body["collection"]) - self.lose, body["limit"])
             return httpx.Response(
                 200, json={"query-type": "select", "bindings": [{"values": [{"t": "l", "v": str(n)}]}]}

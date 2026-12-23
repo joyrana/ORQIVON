@@ -281,4 +281,4 @@ class TrustGraphClient:
         return str(data.get("response") or "")
 
     def sparql(self, query: str, collection: str, *, limit: int = 1000) -> dict[str, Any]:
-        return self._service("sparql-query", {"query": query, "collection": collection, "limit": limit})
+        return self._service("sparql", {"query": query, "collection": collection, "limit": limit})
