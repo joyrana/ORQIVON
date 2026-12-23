@@ -8,7 +8,7 @@ RUN npm run build
 
 # Unprivileged variant: runs as uid 101 with its pid file in /tmp, so the root filesystem can be
 # read-only under Kubernetes.
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginx/nginx-unprivileged:1.30-alpine
 # Security fixes published since the base image was built.
 USER root
 RUN apk upgrade --no-cache
