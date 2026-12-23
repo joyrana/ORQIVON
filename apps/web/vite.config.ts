@@ -1,5 +1,5 @@
-import { readFileSync } from "node:fs";
 /// <reference types="vitest/config" />
+import { existsSync, readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -8,13 +8,10 @@ const proxy = {
 };
 
 /** The headers nginx sends in production, so that browser tests run under the same content policy. */
+const policyFile = new URL("../../infrastructure/docker/security-headers.conf", import.meta.url);
+const policy = existsSync(policyFile) ? readFileSync(policyFile, "utf8") : ""; // absent in the image build
 const securityHeaders = Object.fromEntries(
-  [
-    ...readFileSync(
-      new URL("../../infrastructure/docker/security-headers.conf", import.meta.url),
-      "utf8",
-    ).matchAll(/^add_header (\S+) "?(.+?)"? always;$/gm),
-  ].map((m) => [m[1], m[2]]),
+  [...policy.matchAll(/^add_header (\S+) "?(.+?)"? always;$/gm)].map((m) => [m[1], m[2]]),
 );
 
 export default defineConfig({
