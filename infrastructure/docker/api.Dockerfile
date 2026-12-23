@@ -1,4 +1,15 @@
-# API and worker image. Build context: repository root.
+# API and worker images. Build context: repository root.
+#   docker build -f infrastructure/docker/api.Dockerfile --target api .      (the default target)
+#   docker build -f infrastructure/docker/api.Dockerfile --target worker .   (adds the test toolchain)
+
+# The locked dependency set as hash-pinned requirements files, so builds are reproducible.
+FROM python:3.12-slim AS requirements
+RUN pip install --no-cache-dir uv==0.11.32
+WORKDIR /lock
+COPY services/api/pyproject.toml services/api/uv.lock ./
+RUN uv export --frozen --no-emit-project -o api.txt \
+ && uv export --frozen --no-emit-project --extra sandbox -o worker.txt
+
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 # PostgreSQL 17 client tools (from the PostgreSQL project's apt repository) for `agentic-sdlc backup`;
@@ -25,8 +36,10 @@ COPY services/api/migrations ./services/api/migrations
 COPY skills ./skills
 COPY samples ./samples
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/doc/agentic-sdlc/
-# The sandbox runs acceptance and regression suites with the image's own interpreter.
-RUN pip install ./services/api "pytest>=8.4"
+COPY --from=requirements /lock/api.txt /tmp/requirements.txt
+RUN pip install --require-hashes -r /tmp/requirements.txt \
+ && pip install --no-deps ./services/api \
+ && rm /tmp/requirements.txt
 # The sandbox uid used by the namespace backend. The worker needs CAP_SYS_ADMIN for unshare
 # (see docker-compose.yml); the API container does not.
 RUN useradd --system --uid 64000 --no-create-home --shell /usr/sbin/nologin sandbox \
@@ -37,5 +50,14 @@ WORKDIR /app/services/api
 RUN mkdir -p /data && chown app:app /data && chmod 2775 /data
 ENV DATA_DIR=/data SKILLS_DIR=/app/skills FIXTURES_DIR=/app/samples SANDBOX_PYTHON=/usr/local/bin/python \
     MIGRATIONS_DIR=/app/services/api/migrations
+
+# The sandbox runs acceptance and regression suites with the image's own interpreter, so only the
+# worker carries pytest.
+FROM base AS worker
+COPY --from=requirements /lock/worker.txt /tmp/requirements.txt
+RUN pip install --require-hashes -r /tmp/requirements.txt && rm /tmp/requirements.txt
+CMD ["agentic-sdlc", "worker"]
+
+FROM base AS api
 EXPOSE 8000
 CMD ["uvicorn", "agentic_sdlc.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

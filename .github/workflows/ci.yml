@@ -42,7 +42,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: services/api/pyproject.toml
+          cache-dependency-path: services/api/uv.lock
       - name: Install
         run: |
           # Created as the runner user: later steps run some tools under sudo.
@@ -50,9 +50,7 @@ jobs:
           {
             set -x
             python --version
-            python -m venv .venv
-            .venv/bin/pip install --upgrade pip
-            .venv/bin/pip install -e "services/api[dev]"
+            scripts/sync-python.sh dev
           } 2>&1 | tee var/logs/install.log
       - uses: actions/setup-go@v5
         with:
@@ -109,10 +107,12 @@ jobs:
         run: |
           APP_ENV=test ../../.venv/bin/agentic-sdlc openapi > /tmp/openapi.json
           diff -u openapi.json /tmp/openapi.json
-      - name: Dependency audit
+      - name: Lockfile matches pyproject.toml
+        run: .venv/bin/uv lock --check --project services/api
+      - name: Dependency audit (everything in the lock)
         run: |
-          .venv/bin/pip install pip-audit
-          .venv/bin/pip-audit --skip-editable
+          .venv/bin/uv export --project services/api --frozen --all-extras --no-emit-project -o /tmp/locked.txt
+          .venv/bin/uvx pip-audit==2.10.0 --require-hashes --disable-pip -r /tmp/locked.txt
       - name: Surface failure output as annotations
         if: failure()
         run: |
@@ -164,7 +164,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: services/api/pyproject.toml
+          cache-dependency-path: services/api/uv.lock
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -172,8 +172,7 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - name: Install runtime dependencies only
         run: |
-          python -m venv .venv
-          .venv/bin/pip install -e services/api
+          scripts/sync-python.sh
           cd apps/web && npm ci
       - name: Every shipped component is on the licence allow-list
         run: .venv/bin/python scripts/licenses.py --check
@@ -202,7 +201,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: services/api/pyproject.toml
+          cache-dependency-path: services/api/uv.lock
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -210,8 +209,7 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - name: Install
         run: |
-          python -m venv .venv
-          .venv/bin/pip install -e "services/api"
+          scripts/sync-python.sh
           sudo make sandbox-toolchain
           cd apps/web && npm ci && npx playwright install --with-deps chromium
       - name: Migrate and seed development users
@@ -320,7 +318,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Build API image
-        run: docker build -f infrastructure/docker/api.Dockerfile -t agentic-sdlc-api:ci .
+        run: docker build -f infrastructure/docker/api.Dockerfile --target api -t agentic-sdlc-api:ci .
+      - name: The API image has no test toolchain, the worker image does
+        run: |
+          docker build -f infrastructure/docker/api.Dockerfile --target worker -t agentic-sdlc-worker:ci .
+          if docker run --rm agentic-sdlc-api:ci python -c "import pytest"; then exit 1; fi
+          docker run --rm agentic-sdlc-worker:ci python -m pytest --version
       - name: Build web image
         run: docker build -f infrastructure/docker/web.Dockerfile -t agentic-sdlc-web:ci .
 

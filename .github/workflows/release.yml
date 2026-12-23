@@ -55,6 +55,7 @@ jobs:
         with:
           context: .
           file: infrastructure/docker/api.Dockerfile
+          target: api
           push: true
           provenance: mode=max
           sbom: true
@@ -62,7 +63,27 @@ jobs:
             ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-api:${{ steps.v.outputs.version }}
             ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-api:latest
           labels: |
-            org.opencontainers.image.title=ORQIVON API and worker
+            org.opencontainers.image.title=ORQIVON API
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - name: Build and push worker image
+        id: worker
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/api.Dockerfile
+          target: worker
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-worker:${{ steps.v.outputs.version }}
+            ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-worker:latest
+          labels: |
+            org.opencontainers.image.title=ORQIVON worker
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.v.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -92,6 +113,12 @@ jobs:
         with:
           subject-name: ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-api
           subject-digest: ${{ steps.api.outputs.digest }}
+          push-to-registry: true
+      - name: Attest worker image
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ steps.v.outputs.owner }}/orqivon-worker
+          subject-digest: ${{ steps.worker.outputs.digest }}
           push-to-registry: true
       - name: Attest web image
         uses: actions/attest-build-provenance@v2
@@ -123,7 +150,7 @@ jobs:
           helm install orqivon oci://ghcr.io/${OWNER_LC}/charts/agentic-sdlc --version ${VERSION} -f my-values.yaml
           \`\`\`
 
-          Images: \`ghcr.io/${OWNER_LC}/orqivon-api:${VERSION}\`, \`ghcr.io/${OWNER_LC}/orqivon-web:${VERSION}\`
+          Images: \`ghcr.io/${OWNER_LC}/orqivon-api:${VERSION}\`, \`ghcr.io/${OWNER_LC}/orqivon-worker:${VERSION}\`, \`ghcr.io/${OWNER_LC}/orqivon-web:${VERSION}\`
           (signed build provenance; verify with \`gh attestation verify\`).
           See CHANGELOG.md for what changed.
           NOTES

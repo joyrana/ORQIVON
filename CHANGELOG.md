@@ -12,8 +12,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Release workflow: tagging `vX.Y.Z` publishes signed container images and the Helm chart to GitHub
   Container Registry and creates a GitHub release.
 - DCO check on pull requests.
+- Security workflow: CodeQL, gitleaks over the full history, image vulnerability scans and OpenSSF
+  Scorecard.
 
 ### Changed
+- Every install path (CI, `setup.sh`, `make setup`, container images) installs exactly what
+  `services/api/uv.lock` pins; image dependencies are hash-checked.
+- The worker has its own image, `ghcr.io/joyrana/orqivon-worker`; the API image no longer carries
+  pytest. Helm: set `image.worker` if you mirror images.
 - The Helm chart now defaults to the published images (`ghcr.io/joyrana/orqivon-api` and
   `orqivon-web`).
 

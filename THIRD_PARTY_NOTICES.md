@@ -8,82 +8,85 @@ component's licence is not on the allow-list in that script.
 Components with an obligation column are weak-copyleft. They are used unmodified, and
 their source is available at the linked upstream location.
 
-## Python runtime dependencies (72)
+## Python runtime dependencies (75)
 
 | Component | Version | Licence | Obligation |
 |---|---|---|---|
 | [alembic](https://github.com/sqlalchemy/alembic/) | 1.20.1 | MIT |  |
-| [annotated-doc](https://github.com/fastapi/annotated-doc) | 0.0.6 | MIT |  |
+| [annotated-doc](https://github.com/fastapi/annotated-doc) | 0.0.7 | MIT |  |
 | [annotated-types](https://github.com/annotated-types/annotated-types) | 0.8.0 | MIT |  |
+| [anthropic](https://github.com/anthropics/anthropic-sdk-python) | 2.25.0 | Apache-2.0 |  |
 | [anyio](https://anyio.readthedocs.io/en/latest/) | 4.16.0 | MIT |  |
 | [attrs](https://www.attrs.org/) | 26.1.0 | MIT |  |
-| [certifi](https://github.com/certifi/python-certifi) | 2026.10.23 | MPL-2.0 | Unmodified; MPL-covered files available from upstream URL. |
-| [charset-normalizer](https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md) | 3.5.2 | MIT |  |
+| [certifi](https://github.com/certifi/python-certifi) | 2026.11.20 | MPL-2.0 | Unmodified; MPL-covered files available from upstream URL. |
+| [charset-normalizer](https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md) | 3.5.3 | MIT |  |
 | [click](https://github.com/pallets/click/) | 8.5.1 | BSD-3-Clause |  |
 | [distro](https://github.com/python-distro/distro) | 1.9.0 | Apache-2.0 |  |
-| [fastapi](https://github.com/fastapi/fastapi) | 0.162.5 | MIT |  |
+| [docstring_parser](https://github.com/rr-/docstring_parser) | 0.18.0 | MIT |  |
+| [fastapi](https://github.com/fastapi/fastapi) | 0.168.4 | MIT |  |
 | [googleapis-common-protos](https://github.com/googleapis/google-cloud-python/tree/main/packages/googleapis-common-protos) | 1.76.0 | Apache-2.0 |  |
 | [h11](https://github.com/python-hyper/h11) | 0.16.0 | MIT |  |
 | [httpcore](https://github.com/encode/httpcore) | 1.0.9 | BSD-3-Clause |  |
-| [httpcore2](https://github.com/pydantic/httpx2/blob/main/src/httpcore2) | 2.16.0 | BSD-3-Clause |  |
-| [httpx](https://github.com/encode/httpx) | 0.28.1 | BSD-3-Clause |  |
-| [httpx2](https://github.com/pydantic/httpx2) | 2.16.0 | BSD-3-Clause |  |
-| [idna](https://github.com/kjd/idna) | 3.20 | BSD-3-Clause |  |
-| [jsonpatch](https://github.com/stefankoegl/python-json-patch) | 1.47 | BSD-3-Clause |  |
+| [httpcore2](https://github.com/pydantic/httpx2/blob/main/src/httpcore2) | 2.18.1 | BSD-3-Clause |  |
+| [httpx](https://github.com/encode/httpx) | 0.29.0 | BSD-3-Clause |  |
+| [httpx2](https://github.com/pydantic/httpx2) | 2.18.1 | BSD-3-Clause |  |
+| [idna](https://github.com/kjd/idna) | 3.22 | BSD-3-Clause |  |
+| [jiter](https://github.com/pydantic/jiter) | 0.21.0 | MIT |  |
+| [jsonpatch](https://github.com/stefankoegl/python-json-patch) | 1.49 | BSD-3-Clause |  |
 | [jsonpointer](https://github.com/stefankoegl/python-json-pointer) | 3.12 | BSD-3-Clause |  |
 | [jsonschema](https://github.com/python-jsonschema/jsonschema) | 4.26.0 | MIT |  |
 | [jsonschema-specifications](https://github.com/python-jsonschema/jsonschema-specifications) | 2025.9.1 | MIT |  |
-| [langchain-core](https://github.com/langchain-ai/langchain) | 1.8.0 | MIT |  |
-| [langchain-protocol](https://github.com/langchain-ai/agent-protocol) | 0.0.21 | MIT |  |
-| [langgraph](https://github.com/langchain-ai/langgraph/tree/main/libs/langgraph) | 1.2.21 | MIT |  |
-| [langgraph-checkpoint](https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint) | 4.3.1 | MIT |  |
-| [langgraph-checkpoint-postgres](https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint-postgres) | 3.2.0 | MIT |  |
-| [langgraph-prebuilt](https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt) | 1.1.1 | MIT |  |
-| [langgraph-sdk](https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py) | 0.4.14 | MIT |  |
-| [langsmith](https://github.com/langchain-ai/langsmith-python) | 0.14.17 | MIT |  |
-| [lxml](https://github.com/lxml/lxml) | 6.1.3 | BSD-3-Clause |  |
+| [langchain-core](https://github.com/langchain-ai/langchain) | 1.9.6 | MIT |  |
+| [langchain-protocol](https://github.com/langchain-ai/agent-protocol) | 0.0.22 | MIT |  |
+| [langgraph](https://github.com/langchain-ai/langgraph/tree/main/libs/langgraph) | 1.3.6 | MIT |  |
+| [langgraph-checkpoint](https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint) | 4.4.2 | MIT |  |
+| [langgraph-checkpoint-postgres](https://github.com/langchain-ai/langgraph/tree/main/libs/checkpoint-postgres) | 3.3.0 | MIT |  |
+| [langgraph-prebuilt](https://github.com/langchain-ai/langgraph/tree/main/libs/prebuilt) | 1.2.0 | MIT |  |
+| [langgraph-sdk](https://github.com/langchain-ai/langgraph/tree/main/libs/sdk-py) | 0.4.17 | MIT |  |
+| [langsmith](https://github.com/langchain-ai/langsmith-python) | 0.18.2 | MIT |  |
+| [lxml](https://github.com/lxml/lxml) | 6.2.1 | BSD-3-Clause |  |
 | [Mako](https://www.makotemplates.org/) | 1.4.3 | MIT |  |
 | [MarkupSafe](https://github.com/pallets/markupsafe/) | 3.0.4 | BSD-3-Clause |  |
-| [opentelemetry-api](https://github.com/open-telemetry/opentelemetry-python) | 1.45.2 | Apache-2.0 |  |
-| [opentelemetry-exporter-http-transport](https://github.com/open-telemetry/opentelemetry-python) | 0.66b2 | Apache-2.0 |  |
-| [opentelemetry-exporter-otlp-common](https://github.com/open-telemetry/opentelemetry-python) | 0.66b2 | Apache-2.0 |  |
-| [opentelemetry-exporter-otlp-proto-common](https://github.com/open-telemetry/opentelemetry-python) | 1.45.2 | Apache-2.0 |  |
-| [opentelemetry-exporter-otlp-proto-http](https://github.com/open-telemetry/opentelemetry-python) | 1.45.2 | Apache-2.0 |  |
-| [opentelemetry-proto](https://github.com/open-telemetry/opentelemetry-python) | 1.45.2 | Apache-2.0 |  |
-| [opentelemetry-sdk](https://github.com/open-telemetry/opentelemetry-python) | 1.45.2 | Apache-2.0 |  |
-| [opentelemetry-semantic-conventions](https://github.com/open-telemetry/opentelemetry-python) | 0.66b2 | Apache-2.0 |  |
-| [orjson](https://github.com/ijl/orjson) | 3.13.0 | MPL-2.0 AND (Apache-2.0 OR MIT) | Unmodified; MPL-covered files available from upstream URL. |
+| [meteorjson](https://github.com/trailofbits/meteorjson) | 3.13.0 | MPL-2.0 AND (Apache-2.0 OR MIT) | Unmodified; MPL-covered files available from upstream URL. |
+| [opentelemetry-api](https://github.com/open-telemetry/opentelemetry-python) | 1.46.2 | Apache-2.0 |  |
+| [opentelemetry-exporter-http-transport](https://github.com/open-telemetry/opentelemetry-python) | 0.67b2 | Apache-2.0 |  |
+| [opentelemetry-exporter-otlp-common](https://github.com/open-telemetry/opentelemetry-python) | 0.67b2 | Apache-2.0 |  |
+| [opentelemetry-exporter-otlp-proto-common](https://github.com/open-telemetry/opentelemetry-python) | 1.46.2 | Apache-2.0 |  |
+| [opentelemetry-exporter-otlp-proto-http](https://github.com/open-telemetry/opentelemetry-python) | 1.46.2 | Apache-2.0 |  |
+| [opentelemetry-proto](https://github.com/open-telemetry/opentelemetry-python) | 1.46.2 | Apache-2.0 |  |
+| [opentelemetry-sdk](https://github.com/open-telemetry/opentelemetry-python) | 1.46.2 | Apache-2.0 |  |
+| [opentelemetry-semantic-conventions](https://github.com/open-telemetry/opentelemetry-python) | 0.67b2 | Apache-2.0 |  |
 | [ormsgpack](https://github.com/ormsgpack/ormsgpack) | 1.13.1 | Apache-2.0 OR MIT |  |
-| [packaging](https://github.com/pypa/packaging) | 26.3 | Apache-2.0 OR BSD-2-Clause |  |
-| [protobuf](https://developers.google.com/protocol-buffers/) | 7.36.2 | BSD-3-Clause |  |
-| [psycopg](https://psycopg.org/) | 3.3.9 | LGPL-3.0-only | Dynamically imported, unmodified; users may replace it. Source: upstream URL. |
-| [psycopg-pool](https://psycopg.org/) | 3.3.3 | LGPL-3.0-only | Dynamically imported, unmodified; users may replace it. Source: upstream URL. |
-| [pydantic](https://github.com/pydantic/pydantic) | 2.14.3 | MIT |  |
-| [pydantic-settings](https://github.com/pydantic/pydantic-settings) | 2.16.2 | MIT |  |
-| [pydantic_core](https://github.com/pydantic/pydantic/tree/main/pydantic-core) | 2.50.4 | MIT |  |
+| [packaging](https://github.com/pypa/packaging) | 26.4 | Apache-2.0 OR BSD-2-Clause |  |
+| [protobuf](https://developers.google.com/protocol-buffers/) | 7.37.1 | BSD-3-Clause |  |
+| [psycopg](https://psycopg.org/) | 3.3.10 | LGPL-3.0-only | Dynamically imported, unmodified; users may replace it. Source: upstream URL. |
+| [psycopg-pool](https://psycopg.org/) | 3.3.4 | LGPL-3.0-only | Dynamically imported, unmodified; users may replace it. Source: upstream URL. |
+| [pydantic](https://github.com/pydantic/pydantic) | 2.14.4 | MIT |  |
+| [pydantic-settings](https://github.com/pydantic/pydantic-settings) | 2.16.4 | MIT |  |
+| [pydantic_core](https://github.com/pydantic/pydantic/tree/main/pydantic-core) | 2.50.5 | MIT |  |
 | [PyJWT](https://github.com/jpadilla/pyjwt) | 2.15.1 | MIT |  |
-| [pypdf](https://github.com/py-pdf/pypdf) | 7.0.1 | BSD-3-Clause |  |
+| [pypdf](https://github.com/py-pdf/pypdf) | 7.4.2 | BSD-3-Clause |  |
 | [python-docx](https://github.com/python-openxml/python-docx) | 1.2.0 | MIT |  |
 | [python-dotenv](https://github.com/theskumar/python-dotenv) | 1.2.4 | BSD-3-Clause |  |
-| [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.33 | Apache-2.0 |  |
-| [PyYAML](https://pyyaml.org/) | 6.0.3 | MIT |  |
+| [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.37 | Apache-2.0 |  |
+| [PyYAML](https://pyyaml.org/) | 6.0.5 | MIT |  |
 | [referencing](https://github.com/python-jsonschema/referencing) | 0.37.0 | MIT |  |
 | [requests](https://github.com/psf/requests) | 2.34.2 | Apache-2.0 |  |
 | [requests-toolbelt](https://github.com/requests/toolbelt) | 1.0.0 | Apache-2.0 |  |
 | [rpds-py](https://github.com/crate-py/rpds) | 2026.9.1 | MIT |  |
 | [sniffio](https://github.com/python-trio/sniffio) | 1.3.1 | Apache-2.0 OR MIT |  |
-| [SQLAlchemy](https://www.sqlalchemy.org) | 2.1.8 | MIT |  |
-| [starlette](https://github.com/Kludex/starlette) | 1.10.0 | BSD-3-Clause |  |
+| [SQLAlchemy](https://www.sqlalchemy.org) | 2.1.10 | MIT |  |
+| [starlette](https://github.com/Kludex/starlette) | 1.11.2 | BSD-3-Clause |  |
 | [tenacity](https://github.com/jd/tenacity) | 9.2.1 | Apache-2.0 |  |
 | [truststore](https://github.com/sethmlarson/truststore) | 0.10.5 | MIT |  |
 | [typing-inspection](https://github.com/pydantic/typing-inspection) | 0.4.5 | MIT |  |
 | [typing_extensions](https://github.com/python/typing_extensions) | 4.16.0 | PSF-2.0 |  |
-| [urllib3](https://github.com/urllib3/urllib3/blob/main/CHANGES.rst) | 2.8.0 | MIT |  |
-| [uuid_utils](https://github.com/aminalaee/uuid-utils) | 0.19.0 | BSD-3-Clause |  |
-| [uvicorn](https://github.com/Kludex/uvicorn) | 0.54.0 | BSD-3-Clause |  |
+| [urllib3](https://github.com/urllib3/urllib3/blob/main/CHANGES.rst) | 2.8.1 | MIT |  |
+| [uuid_utils](https://github.com/aminalaee/uuid-utils) | 1.3.0 | BSD-3-Clause |  |
+| [uvicorn](https://github.com/Kludex/uvicorn) | 0.58.0 | BSD-3-Clause |  |
 | [websockets](https://github.com/python-websockets/websockets) | 17.4 | BSD-3-Clause |  |
 | [xxhash](https://github.com/ifduyue/python-xxhash) | 4.1.0 | BSD-2-Clause |  |
-| [zstandard](https://github.com/indygreg/python-zstandard) | 0.25.0 | BSD-3-Clause |  |
+| [zstandard](https://github.com/indygreg/python-zstandard) | 0.26.0 | BSD-3-Clause |  |
 
 ## Web application (bundled) (208)
 
@@ -257,12 +260,12 @@ their source is available at the linked upstream location.
 | [dagre-d3-es](https://github.com/tbo47/dagre-es) | 7.0.14 | MIT |  |
 | [dayjs](https://github.com/iamkun/dayjs) | 1.11.23 | MIT |  |
 | [delaunator](https://github.com/mapbox/delaunator) | 5.1.0 | ISC |  |
-| [dompurify](https://github.com/cure53/DOMPurify) | 3.4.17 | (MPL-2.0 OR Apache-2.0) |  |
+| [dompurify](https://github.com/cure53/DOMPurify) | 3.5.2 | (MPL-2.0 OR Apache-2.0) |  |
 | [elkjs](https://github.com/kieler/elkjs) | 0.12.1 | EPL-2.0 OR GPL-3.0-or-later | Unmodified; source available from upstream URL. |
 | [embla-carousel](https://github.com/davidjerleke/embla-carousel) | 8.6.0 | MIT |  |
 | [embla-carousel-autoplay](https://github.com/davidjerleke/embla-carousel) | 8.6.0 | MIT |  |
 | [embla-carousel-fade](https://github.com/davidjerleke/embla-carousel) | 8.6.0 | MIT |  |
-| [es-toolkit](https://github.com/toss/es-toolkit) | 1.52.0 | MIT |  |
+| [es-toolkit](https://github.com/toss/es-toolkit) | 1.54.0 | MIT |  |
 | [hachure-fill](https://github.com/pshihn/hachure-fill) | 0.5.2 | MIT |  |
 | [iconv-lite](https://github.com/ashtuchkin/iconv-lite) | 0.6.3 | MIT |  |
 | import-meta-resolve | 4.2.0 | MIT |  |
@@ -283,15 +286,15 @@ their source is available at the linked upstream location.
 | [points-on-path](https://github.com/pshihn/points-on-path) | 0.2.1 | MIT |  |
 | [react](https://github.com/react/react) | 19.3.0 | MIT |  |
 | [react-dom](https://github.com/react/react) | 19.3.0 | MIT |  |
-| [react-router](https://github.com/remix-run/react-router) | 7.18.4 | MIT |  |
-| [react-router-dom](https://github.com/remix-run/react-router) | 7.18.4 | MIT |  |
+| [react-router](https://github.com/remix-run/react-router) | 7.18.8 | MIT |  |
+| [react-router-dom](https://github.com/remix-run/react-router) | 7.18.8 | MIT |  |
 | [robust-predicates](https://github.com/mourner/robust-predicates) | 3.0.3 | Unlicense |  |
 | [roughjs](https://github.com/pshihn/rough) | 4.6.6 | MIT |  |
 | [rtl-css-js](https://github.com/kentcdodds/rtl-css-js) | 1.16.1 | MIT |  |
 | [rw](http://github.com/mbostock/rw) | 1.3.3 | BSD-3-Clause |  |
 | [safer-buffer](https://github.com/ChALkeR/safer-buffer) | 2.1.2 | MIT |  |
 | [scheduler](https://github.com/react/react) | 0.28.0 | MIT |  |
-| set-cookie-parser | 2.7.2 | MIT |  |
+| set-cookie-parser | 2.7.3 | MIT |  |
 | [stylis](https://github.com/thysultan/stylis.js) | 4.4.0 | MIT |  |
 | [tinyexec](https://github.com/tinylibs/tinyexec) | 1.3.1 | MIT |  |
 | [ts-dedent](https://github.com/tamino-martinius/node-ts-dedent) | 2.3.0 | MIT |  |

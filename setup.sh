@@ -98,11 +98,10 @@ if [[ ! -x $VENV/bin/python ]]; then
   "$PYTHON" -m venv "$VENV"
 fi
 STAMP=$VENV/.orqivon-deps
-WANT=$("$PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$API/pyproject.toml")
+WANT=$("$PYTHON" -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$API/uv.lock")
 if [[ ! -f $STAMP || $(cat "$STAMP") != "$WANT" ]]; then
   echo "  Installing Python packages (a minute or two the first time)…"
-  quietly "$VENV/bin/python" -m pip install --upgrade pip
-  quietly "$VENV/bin/python" -m pip install -e "${API}[dev]"
+  VENV=$VENV quietly "$ROOT/scripts/sync-python.sh" dev
   echo "$WANT" >"$STAMP"
   ok "Python packages installed"
 else
