@@ -101,12 +101,23 @@ See [security scanning](security-scanning.md).
 
 ## Scaling
 
-- **API**: stateless. Scale on CPU or on request latency. Rate limits are kept in PostgreSQL, so
-  the per-token budget holds across replicas.
+- **API and web**: stateless. Set `api.autoscaling.enabled` or `web.autoscaling.enabled` to scale on CPU
+  between `replicas` and `autoscaling.maxReplicas` (needs metrics-server). Rate limits are kept in
+  PostgreSQL, so the per-token budget holds across replicas.
 - **Worker**: each worker process handles one job at a time. Scale on `asw_job_queue_lag_seconds`
   (the age of the oldest due job). Sandbox runs are capped by `SANDBOX_MEMORY_BYTES` and
   `SANDBOX_TIMEOUT_S`; size the worker's memory limit above the sandbox limit.
-- **Database**: modest. Hundreds of concurrent runs fit on 2 vCPU / 8 GB.
+  The chart does not autoscale workers: CPU is a poor signal for them. With
+  [KEDA](https://keda.sh), a Prometheus trigger on that metric works.
+- **Node maintenance**: every component has a PodDisruptionBudget. The API keeps
+  `api.pdb.minAvailable` pods; workers and web lose at most one at a time. A worker finishes its job
+  within `terminationGracePeriodSeconds`; a job cut short runs again on another worker.
+- **Database**: modest. Hundreds of concurrent runs fit on 2 vCPU / 8 GB. Each API or worker process
+  opens at most `DB_POOL_SIZE` + `DB_MAX_OVERFLOW` + 5 connections (25 by default; workers also open a
+  short one for checkpoints). Multiply by the most pods you allow and stay below PostgreSQL's
+  `max_connections`, or put a pooler in front. When none is free for `DB_POOL_TIMEOUT_S` (30) the request
+  fails. `DB_POOL_RECYCLE_S` (1800) should be shorter than any idle timeout between the pods and the
+  database.
 
 ## Monitoring
 
@@ -120,6 +131,9 @@ See [security scanning](security-scanning.md).
 - **Traces**: set `OTEL_TRACES_EXPORTER=otlp` and `OTEL_EXPORTER_OTLP_ENDPOINT` (OTLP over HTTP;
   `OTEL_EXPORTER_OTLP_HEADERS` for collector auth). Workflow stages, skills, model calls and
   sandbox runs are spans.
+- **Dashboard**: `metrics.dashboard.enabled: true` adds a ConfigMap that Grafana's dashboard sidecar
+  loads. Without the sidecar, import
+  [`dashboards/orqivon-overview.json`](../../infrastructure/helm/agentic-sdlc/dashboards/orqivon-overview.json).
 - **Alerts**: examples in [`infrastructure/config/prometheus-rules.example.yaml`](../../infrastructure/config/prometheus-rules.example.yaml):
   no live workers, queue lag, API error rate, approvals waiting too long, model spend.
 

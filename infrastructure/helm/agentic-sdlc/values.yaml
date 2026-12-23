@@ -66,7 +66,11 @@ knowledge:
 workspaceSizeLimit: 20Gi
 
 api:
-  replicas: 2
+  replicas: 2            # the minimum when autoscaling is on
+  autoscaling:           # needs metrics-server; workers scale on queue lag, see kubernetes.md
+    enabled: false
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1Gi }
@@ -92,6 +96,10 @@ worker:
 
 web:
   replicas: 2
+  autoscaling:
+    enabled: false
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 128Mi }
@@ -153,3 +161,6 @@ metrics:
   serviceMonitor:
     enabled: false        # Prometheus Operator; scrape /api/v1/metrics on the API
     interval: 30s
+  dashboard:
+    enabled: false        # a ConfigMap that Grafana's dashboard sidecar picks up by label
+    labels: { grafana_dashboard: "1" }

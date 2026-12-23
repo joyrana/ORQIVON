@@ -125,7 +125,17 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "asw.validate" -}}
 {{- $_ := required "publicBaseUrl is required" .Values.publicBaseUrl -}}
 {{- $_ := required "webBaseUrl is required" .Values.webBaseUrl -}}
-{{- $replicas := add .Values.api.replicas .Values.worker.replicas -}}
+{{- $apiPods := .Values.api.replicas -}}
+{{- if .Values.api.autoscaling.enabled -}}
+{{- $apiPods = .Values.api.autoscaling.maxReplicas -}}
+{{- if lt (int $apiPods) (int .Values.api.replicas) -}}
+{{- fail "api.autoscaling.maxReplicas must be at least api.replicas" -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.web.autoscaling.enabled (lt (int .Values.web.autoscaling.maxReplicas) (int .Values.web.replicas)) -}}
+{{- fail "web.autoscaling.maxReplicas must be at least web.replicas" -}}
+{{- end -}}
+{{- $replicas := add $apiPods .Values.worker.replicas -}}
 {{- if and .Values.persistence.enabled (eq .Values.persistence.accessMode "ReadWriteOnce") (gt (int $replicas) 2) -}}
 {{- fail "persistence.accessMode ReadWriteOnce cannot be shared by several API and worker pods: use ReadWriteMany storage, or run one API and one worker on the same node" -}}
 {{- end -}}

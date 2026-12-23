@@ -1,0 +1,12 @@
+{{- if .Values.metrics.dashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "asw.fullname" . }}-dashboard
+  labels:
+    {{- include "asw.labels" . | nindent 4 }}
+    {{- toYaml .Values.metrics.dashboard.labels | nindent 4 }}
+data:
+  orqivon-overview.json: |
+    {{- .Files.Get "dashboards/orqivon-overview.json" | nindent 4 }}
+{{- end }}
