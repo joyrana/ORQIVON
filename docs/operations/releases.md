@@ -27,8 +27,9 @@ See [Kubernetes](kubernetes.md) for the values to set.
 ## Cutting a release (maintainers)
 
 1. Make sure `main` is green.
-2. Move the `Unreleased` section of `CHANGELOG.md` under the new version and date, in a pull
-   request, and merge it.
+2. In a pull request, set the new version and move the `Unreleased` section of `CHANGELOG.md` under
+   it with the date. `python3 scripts/release_check.py <version>` lists any file you missed. That
+   changelog section becomes the release notes. Merge the pull request.
 3. Tag `main` and push the tag:
 
    ```bash

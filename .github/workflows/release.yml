@@ -39,6 +39,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           owner="$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::tag must be on main"; exit 1; }
+          python3 scripts/release_check.py "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "owner=$owner" >> "$GITHUB_OUTPUT"
 
@@ -143,7 +144,9 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
           OWNER_LC: ${{ steps.v.outputs.owner }}
         run: |
-          cat > notes.md <<NOTES
+          python3 scripts/release_check.py "$VERSION" --notes > notes.md
+          cat >> notes.md <<NOTES
+
           ## Install
 
           \`\`\`bash
@@ -152,7 +155,6 @@ jobs:
 
           Images: \`ghcr.io/${OWNER_LC}/orqivon-api:${VERSION}\`, \`ghcr.io/${OWNER_LC}/orqivon-worker:${VERSION}\`, \`ghcr.io/${OWNER_LC}/orqivon-web:${VERSION}\`
           (signed build provenance; verify with \`gh attestation verify\`).
-          See CHANGELOG.md for what changed.
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/*.tgz --title "ORQIVON $GITHUB_REF_NAME" \
-            --notes-file notes.md --generate-notes --verify-tag
+            --notes-file notes.md --verify-tag

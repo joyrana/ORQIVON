@@ -302,6 +302,8 @@ jobs:
         with:
           go-version: "1.24"
           cache: false
+      - name: Every file states the same version
+        run: python scripts/release_check.py
       - name: Install validators
         run: pip install pyyaml kubernetes-validate
       - name: Render with the bundled renderer, validate schemas and policy

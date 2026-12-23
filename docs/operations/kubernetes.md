@@ -42,8 +42,10 @@ One installation serves one customer. It runs three workloads plus a migration h
 
    ```yaml
    image:
-     api: { repository: registry.internal/asw/api, tag: "0.1.0" }
-     web: { repository: registry.internal/asw/web, tag: "0.1.0" }
+     # Only if you mirror the images; the published ones are the default.
+     api: { repository: registry.internal/orqivon/api }
+     worker: { repository: registry.internal/orqivon/worker }
+     web: { repository: registry.internal/orqivon/web }
    publicBaseUrl: https://asw.example.com
    webBaseUrl: https://asw.example.com
    workerSecret: agentic-sdlc-worker
