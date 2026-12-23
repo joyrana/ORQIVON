@@ -37,6 +37,7 @@ SECRETISH = re.compile(
 
 SCENARIOS: dict[str, dict[str, Any]] = {
     "default": {},
+    "values-production": yaml.safe_load((CHART / "values-production.yaml").read_text()),
     "gvisor-docker": {
         "worker": {"sandboxBackend": "docker", "runtimeClassName": "gvisor"},
         "workerSecret": "asw-worker-credentials",
@@ -50,7 +51,11 @@ SCENARIOS: dict[str, dict[str, Any]] = {
             "integrations": "connections:\n  - name: jira\n    kind: jira\n",
         },
         "imagePullSecrets": [{"name": "registry"}],
-        "backup": {"enabled": True, "retentionDays": 30},
+        "backup": {
+            "enabled": True,
+            "retentionDays": 30,
+            "drill": {"enabled": True},
+        },
         "advisories": {
             "enabled": True,
             "ecosystems": ["PyPI", "npm"],
@@ -323,6 +328,8 @@ def policy(name: str, docs: list[dict[str, Any]], values: dict[str, Any]) -> lis
             "enabled"
         ],
         ("CronJob", "asw-agentic-sdlc-backup"): values["backup"]["enabled"],
+        ("CronJob", "asw-agentic-sdlc-restore-drill"): values["backup"]["enabled"]
+        and values["backup"]["drill"]["enabled"],
         ("CronJob", "asw-agentic-sdlc-advisories"): values["advisories"]["enabled"],
     }
     if values["advisories"]["enabled"]:

@@ -1,4 +1,4 @@
-"""Client for TrustGraph's REST gateway (`/api/v1`), written against trustgraph-base 3.1.
+"""Client for TrustGraph's gateway (`/api/v1`), tested weekly against TrustGraph 3.2.
 
 Resilience, because TrustGraph is an optional sibling service and must never stall delivery:
 - every call has a timeout;
@@ -7,21 +7,28 @@ Resilience, because TrustGraph is an optional sibling service and must never sta
 - a per-endpoint circuit breaker fails fast after repeated failures and probes again after a
   cooldown, so a down TrustGraph costs one quick error rather than a timeout per call.
 
-Wire format notes (3.x): RDF terms are `{"t": "i", "i": iri}` / `{"t": "l", "v": value, "dt": ...}`;
-knowledge cores are stored with `put-kg-core` and made queryable in a flow with `load-kg-core`.
+Wire format notes (3.x): RDF terms are `{"t": "i", "i": iri}` / `{"t": "l", "v": value, "dt": ...}`.
+Graphs are written through the flow's bulk-import WebSockets. The other way in, knowledge cores
+(`put-kg-core`), fails in every 3.x release up to 3.2.2: the server cannot decode the triples it is sent.
+An import is not acknowledged, so callers wait for `count_triples` before they use a collection.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import random
+import re
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
+from websockets.exceptions import InvalidStatus, WebSocketException
+from websockets.sync.client import connect
 
 from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import Settings, get_settings
@@ -164,7 +171,7 @@ class TrustGraphClient:
         return self._post(f"flow/{self.flow}/service/{service}", body)
 
     def _cleanup(self, path: str, body: dict[str, Any]) -> None:
-        """Best-effort operations (unload/delete): a missing core or collection is fine."""
+        """Best-effort operations (deleting): a missing collection is fine."""
         try:
             self._post(path, body, retries=1)
         except TrustGraphError as exc:
@@ -193,39 +200,58 @@ class TrustGraphClient:
     def delete_collection(self, collection: str) -> None:
         self._cleanup("collection-management", {"operation": "delete-collection", "collection": collection})
 
-    def put_core(
-        self,
-        core_id: str,
-        collection: str,
-        triples: list[dict[str, Any]],
-        embeddings: list[dict[str, Any]] | None = None,
-    ) -> None:
-        body: dict[str, Any] = {
-            "operation": "put-kg-core",
-            "id": core_id,
-            "triples": {
-                "metadata": {"id": core_id, "root": "", "collection": collection},
-                "triples": triples,
-            },
-        }
-        if embeddings:
-            body["graph-embeddings"] = {
-                "metadata": {"id": core_id, "root": "", "collection": collection},
-                "entities": embeddings,
-            }
-        self._post("knowledge", body)
+    def _import(self, kind: str, messages: Iterable[dict[str, Any]]) -> None:
+        """Send messages into the flow. TrustGraph takes the token for WebSockets in the address only."""
+        s = self.settings
+        query = {"workspace": self.workspace}
+        if token := get_secret(s.knowledge_trustgraph_token_env):
+            query["token"] = token
+        base = re.sub(r"^http", "ws", s.knowledge_trustgraph_url.rstrip("/"))
+        url = f"{base}/api/v1/flow/{self.flow}/import/{kind}?{urlencode(query)}"
+        self.breaker.before()
+        try:
+            with connect(url, open_timeout=min(10.0, s.knowledge_timeout_s), max_size=None) as ws:
+                for message in messages:
+                    ws.send(json.dumps(message))
+        except InvalidStatus as exc:
+            status = exc.response.status_code
+            raise TrustGraphError(
+                f"TrustGraph refused the {kind} import: HTTP {status}", retryable=status in RETRYABLE_STATUS
+            ) from None
+        except (OSError, TimeoutError, WebSocketException) as exc:
+            self.breaker.failure()
+            # Never the exception's own text: it can quote the address, and with it the token.
+            raise TrustGraphError(
+                f"TrustGraph {kind} import failed: {type(exc).__name__}", retryable=True
+            ) from None
+        self.breaker.success()
 
-    def load_core(self, core_id: str, collection: str) -> None:
-        self._post(
-            "knowledge",
-            {"operation": "load-kg-core", "id": core_id, "flow": self.flow, "collection": collection},
+    def import_triples(self, collection: str, triples: list[dict[str, Any]], *, batch: int) -> None:
+        metadata = {"id": collection, "root": "", "collection": collection}
+        self._import(
+            "triples",
+            (
+                {"metadata": metadata, "triples": triples[i : i + batch]}
+                for i in range(0, len(triples), batch)
+            ),
         )
 
-    def unload_core(self, core_id: str) -> None:
-        self._cleanup("knowledge", {"operation": "unload-kg-core", "id": core_id, "flow": self.flow})
+    def import_embeddings(self, collection: str, entities: list[dict[str, Any]], *, batch: int = 50) -> None:
+        metadata = {"id": collection, "root": "", "collection": collection}
+        self._import(
+            "graph-embeddings",
+            (
+                {"metadata": metadata, "entities": entities[i : i + batch]}
+                for i in range(0, len(entities), batch)
+            ),
+        )
 
-    def delete_core(self, core_id: str) -> None:
-        self._cleanup("knowledge", {"operation": "delete-kg-core", "id": core_id})
+    def count_triples(self, collection: str, *, limit: int) -> int:
+        data = self.sparql("SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }", collection, limit=limit)
+        try:
+            return int(float(data["bindings"][0]["values"][0]["v"]))
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise TrustGraphError("TrustGraph returned no count", retryable=False) from None
 
     def embeddings(self, texts: list[str]) -> list[list[float]]:
         data = self._service("embeddings", {"texts": texts})

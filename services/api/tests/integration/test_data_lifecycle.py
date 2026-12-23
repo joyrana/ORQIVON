@@ -197,7 +197,7 @@ def test_purge_stops_if_the_knowledge_graph_cannot_be_removed(
     make_due(project["id"])
     with session_scope() as db:
         state = db.get(KnowledgeSyncState, pid) or KnowledgeSyncState(project_id=pid)
-        state.active_collection, state.core_ids = "orqivon-x", ["core-1"]
+        state.active_collection = "orqivon-x"
         db.add(state)
 
     calls: list[str] = []
@@ -206,12 +206,6 @@ def test_purge_stops_if_the_knowledge_graph_cannot_be_removed(
         fail = True
 
         def __init__(self, *_: object) -> None: ...
-        def unload_core(self, c: str) -> None:
-            calls.append(f"unload {c}")
-
-        def delete_core(self, c: str) -> None:
-            calls.append(f"delete {c}")
-
         def delete_collection(self, c: str) -> None:
             if Client.fail:
                 raise TrustGraphError("down", retryable=True)
@@ -226,7 +220,7 @@ def test_purge_stops_if_the_knowledge_graph_cannot_be_removed(
         assert db.get(Project, pid) is not None
     Client.fail = False
     assert lifecycle.purge(pid) is True
-    assert calls[-3:] == ["unload core-1", "delete core-1", "collection orqivon-x"]
+    assert calls[-1:] == ["collection orqivon-x"]
 
 
 # ------------------------------------------------------------------ retention

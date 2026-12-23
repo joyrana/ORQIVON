@@ -13,6 +13,7 @@ FROM nginx/nginx-unprivileged:1.30-alpine
 USER root
 RUN apk upgrade --no-cache
 USER 101
+COPY infrastructure/docker/security-headers.conf /etc/nginx/security-headers.conf
 COPY infrastructure/docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /web/dist /usr/share/nginx/html
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/doc/agentic-sdlc/

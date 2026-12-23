@@ -1,0 +1,36 @@
+# A starting point for production: helm upgrade --install asw ... -f values-production.yaml -f my-values.yaml
+#
+# Generated code runs in gVisor, which puts a second kernel between it and the node's. That needs nodes with
+# runsc installed and a RuntimeClass named gvisor (GKE: a node pool with sandbox type gvisor). Do without
+# (runtimeClassName: "") only if everyone who can start a run is trusted with the node, and then give
+# workers nodes of their own.
+worker:
+  runtimeClassName: gvisor
+
+# Credentials only the worker needs, so the internet-facing API never holds them.
+workerSecret: agentic-sdlc-worker
+
+backup:
+  enabled: true
+  retentionDays: 30
+  drill:
+    enabled: true          # needs RESTORE_DRILL_DATABASE_URL in existingSecret
+
+advisories:
+  enabled: true
+
+api:
+  autoscaling:
+    enabled: true
+
+metrics:
+  serviceMonitor:
+    enabled: true
+  dashboard:
+    enabled: true
+
+env:
+  # Needs single sign-on that reports the second factor (docs/operations/identity.md).
+  APPROVAL_MFA_GATES: '["release_staging","release_production"]'
+  # Encrypt stored files: set STORAGE_ENCRYPTION to vault or aws_kms with the settings in
+  # docs/operations/storage.md.

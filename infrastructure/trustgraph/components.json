@@ -1,0 +1,11 @@
+[
+  {"name": "triple-store-cassandra", "parameters": {}},
+  {"name": "row-store-cassandra", "parameters": {}},
+  {"name": "cassandra", "parameters": {}},
+  {"name": "garage", "parameters": {}},
+  {"name": "rabbitmq", "parameters": {}},
+  {"name": "vector-store-qdrant", "parameters": {}},
+  {"name": "trustgraph-base", "parameters": {}},
+  {"name": "embeddings-fastembed", "parameters": {}},
+  {"name": "ollama", "parameters": {}}
+]

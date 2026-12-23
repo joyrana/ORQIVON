@@ -19,3 +19,12 @@ export async function expectAccessible(page: Page, where: string): Promise<void>
   );
   expect.soft(found, where).toEqual([]);
 }
+
+/** Fail on anything the content security policy blocked. */
+export function watchPolicy(page: Page): () => void {
+  const blocked: string[] = [];
+  page.on("console", (m) => {
+    if (/content security policy/i.test(m.text())) blocked.push(m.text());
+  });
+  return () => expect(blocked).toEqual([]);
+}

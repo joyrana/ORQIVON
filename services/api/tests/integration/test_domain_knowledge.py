@@ -134,11 +134,12 @@ def test_reference_can_be_turned_off(mock_env, doc_version, monkeypatch) -> None
 @pytest.fixture
 def tg(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[FakeTrustGraph, TrustGraphClient]]:
     monkeypatch.setattr(get_settings(), "knowledge_backend", "trustgraph")
-    monkeypatch.setattr(get_settings(), "knowledge_core_batch_triples", 500)
+    monkeypatch.setattr(get_settings(), "knowledge_batch_triples", 500)
     monkeypatch.setattr(trustgraph.time, "sleep", lambda s: None)
     trustgraph.reset_breakers()
     _clear_domain_state()
     fake = FakeTrustGraph()
+    monkeypatch.setattr(trustgraph, "connect", fake.connect)
     c = TrustGraphClient(get_settings(), transport=httpx.MockTransport(fake))
     yield fake, c
     c.close()
@@ -164,9 +165,9 @@ def test_project_sync_also_pushes_its_domain_pack_once(tg, client: TestClient) -
     assert coll and coll.startswith("orqivon-domain-equities-") and fake.triples(coll) == st.triple_count
     # a second project using the same pack shares the collection: nothing is re-pushed
     other = uuid.UUID(_project(client, name="Algo desk", domains=["equities"])["id"])
-    puts = fake.calls.count("put-kg-core")
+    puts = fake.calls.count("import triples")
     assert service.sync_project(other, client=c)["domains"] == {"equities": "unchanged"}
-    assert fake.calls.count("put-kg-core") == puts + 1  # only the new project's own graph
+    assert fake.calls.count("import triples") == puts + 1  # only the new project's own graph
 
 
 def test_enabling_a_domain_queues_a_sync(tg, client: TestClient) -> None:  # type: ignore[no-untyped-def]

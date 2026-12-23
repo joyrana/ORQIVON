@@ -16,6 +16,7 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from agentic_sdlc import __version__
 from agentic_sdlc.api.idempotency import IdempotencyMiddleware
+from agentic_sdlc.api.limits import BodyLimitMiddleware
 from agentic_sdlc.core import metrics
 from agentic_sdlc.core.errors import DomainError
 from agentic_sdlc.core.logging import configure_logging, correlation_id_var, log
@@ -109,6 +110,8 @@ def create_app() -> FastAPI:
             {"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()
         ]
         return _error(422, "validation_failed", "request validation failed", {"errors": errors})
+
+    app.add_middleware(BodyLimitMiddleware)  # last, so it runs first
 
     from agentic_sdlc.api.routers import register_routers
 

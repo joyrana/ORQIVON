@@ -267,3 +267,48 @@ def test_nothing_is_sealed_past_an_event_that_may_still_commit(client: TestClien
     with SessionLocal() as db:
         assert db.scalar(text("SELECT max(last_event_id) FROM audit_seals")) >= high.id
         assert seals.verify(db)["ok"]
+
+
+# --- request limits ----------------------------------------------------------------------------
+
+
+def test_oversized_requests_are_refused_before_sign_in(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "max_upload_bytes", 1000)
+    big = b"x" * (2 * 1024 * 1024)
+    form = {"Content-Type": "application/x-www-form-urlencoded"}
+    url = "/api/v1/auth/saml/adfs/acs"
+    assert client.post(url, content=big, headers=form).status_code == 413
+
+    def chunks() -> Iterator[bytes]:  # no Content-Length to go by
+        for _ in range(4):
+            yield big[: 1024 * 1024]
+
+    r = client.post(url, content=chunks(), headers=form)
+    assert r.status_code == 413 and r.json()["error"]["code"] == "payload_too_large"
+
+
+def test_replayed_answers_count_against_the_rate_limit(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentic_sdlc.api.deps import limiter
+
+    headers, body = _key("qa"), {"name": f"Limited {uuid.uuid4().hex[:6]}"}
+    assert client.post("/api/v1/projects", json=body, headers=headers).status_code == 201
+    monkeypatch.setattr(get_settings(), "rate_limit_per_minute", 5)
+    limiter.reset()
+    try:
+        codes = [client.post("/api/v1/projects", json=body, headers=headers).status_code for _ in range(8)]
+    finally:
+        limiter.reset()
+    assert codes[0] == 201 and codes[-1] == 429
+
+
+def test_metrics_are_not_public_through_the_ingress(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "app_env", "production")
+    monkeypatch.delenv("METRICS_TOKEN", raising=False)
+    assert client.get("/api/v1/metrics", headers={"X-Forwarded-For": "203.0.113.9"}).status_code == 404
+    assert client.get("/api/v1/metrics").status_code == 200

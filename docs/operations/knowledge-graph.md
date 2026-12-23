@@ -56,9 +56,10 @@ Questions: `POST .../knowledge/ask {"question": "..."}` (audited).
 ### How a sync behaves
 
 - The whole project graph is rebuilt and hashed; unchanged graphs are skipped.
-- A changed graph goes to a new collection `orqivon-<project>-<hash>`, in cores of
-  `KNOWLEDGE_CORE_BATCH_TRIPLES`. Questions keep using the previous collection until every core
-  has loaded, then switch; the previous collection is removed.
+- A changed graph goes to a new collection `orqivon-<project>-<hash>`, in messages of
+  `KNOWLEDGE_BATCH_TRIPLES`. TrustGraph does not acknowledge imports, so ORQIVON counts what has arrived.
+  Questions keep using the previous collection until all of it is there (at most
+  `KNOWLEDGE_IMPORT_TIMEOUT_S`), then switch; the previous collection is removed.
 - On failure the previous graph stays active, `status` shows `error` with the reason, and the job
   retries with backoff (6 attempts). A circuit breaker stops calls for
   `KNOWLEDGE_BREAKER_COOLDOWN_S` after `KNOWLEDGE_BREAKER_THRESHOLD` consecutive failures.
@@ -118,6 +119,10 @@ What changes:
   `.../domains/{id}/graph.nt`, and `POST /api/v1/projects/{id}/knowledge/domain-ask` (audited).
 - **TrustGraph.** The pack is pushed once to a shared collection `orqivon-domain-<id>-<hash>`
   when a project using it syncs (or `agentic-sdlc knowledge sync-domain equities`).
+
+A pack that nobody has checked for `KNOWLEDGE_DOMAIN_STALE_DAYS` (183) is marked as due for review in the
+project settings, the API and `agentic-sdlc knowledge domains`. CI checks weekly that the built-in packs are
+recent and their sources still exist.
 
 Packs are reference material, not legal or regulatory advice. Each fact has a jurisdiction, a
 source and an `as_of` date; check it before relying on it.

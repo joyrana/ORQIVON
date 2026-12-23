@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from typing import Any
 import yaml
 from jsonschema import Draft202012Validator
 
+from agentic_sdlc.core.db import utcnow
 from agentic_sdlc.core.errors import NotFound
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.knowledge.ontology import vocabulary
@@ -140,6 +142,11 @@ class Pack:
     path: Path
     _matchers: list[tuple[re.Pattern[str], str]] = field(default_factory=list, repr=False)
 
+    def stale(self, today: date | None = None) -> bool:
+        """Rules and market practice change; past this age someone should check the pack again."""
+        limit = timedelta(days=get_settings().knowledge_domain_stale_days)
+        return (today or utcnow().date()) - date.fromisoformat(self.as_of) > limit
+
     def summary(self) -> dict[str, Any]:
         return {
             "id": self.id,
@@ -147,6 +154,7 @@ class Pack:
             "title": self.title,
             "description": self.description,
             "as_of": self.as_of,
+            "stale": self.stale(),
             "concepts": len(self.concepts),
             "facts": len(self.facts),
             "builtin": self.path.parent == BUILTIN_DIR,

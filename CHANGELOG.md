@@ -21,6 +21,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Accessibility checks (WCAG 2.1 A and AA rules) on every page in CI, with a statement of what is not yet
   verified.
 - Translatable interface, with a first Hindi draft of the main screens.
+- Data-flow analysis for Python in the security gate: caller-controlled data reaching SQL, a shell, `eval`,
+  file paths, fetched URLs, templates or redirects.
+- An optional classifier for instructions aimed at an AI in uploaded documents (`INJECTION_GUARD_URL`), and an
+  evaluation set of attacks and look-alikes.
+- `agentic-sdlc restore-drill` and a weekly job (`backup.drill`) that prove the newest backup can be restored.
+- Load test, capacity figures and service-level targets with alerts.
+- Weekly CI against a real TrustGraph, under load, and for domain packs that are old or have lost a source.
+- `values-production.yaml` for the Helm chart, with generated code in gVisor.
+- Data processing agreement template.
 - Hourly hash-chained seals over the audit trail, and `agentic-sdlc audit-verify` to check them.
 
 ### Changed
@@ -28,10 +37,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - The audit export could skip an event if a longer-running transaction recorded a later one first.
+- Graphs could not be written to any TrustGraph 3.x: the way we used is broken there. They now go through its
+  bulk import, checked against a real TrustGraph. `KNOWLEDGE_CORE_BATCH_TRIPLES` is now
+  `KNOWLEDGE_BATCH_TRIPLES`.
+- A failed forced sync no longer deletes the graph that is in use.
+- Uploads over 1 MB failed in the Docker Compose setup.
 
 ### Security
+- Passages that look like instructions to an AI are now removed before a document is sent to a model. Until now
+  only the rule-based extractor skipped them; a model was told to ignore them.
 - A single sign-on can only be finished in the browser that started it. Before, an attacker could trick
   someone into being signed in to the attacker's account.
+- The web app sends a content security policy and other protective headers.
+- Requests over the upload limit are refused before they are read, also before sign-in.
+- In production, metrics are no longer readable through the ingress when `METRICS_TOKEN` is not set.
 
 ## [0.2.0] - 2026-12-23
 

@@ -1,8 +1,8 @@
 """Built-in code pattern rules: the dangerous calls a reviewer would flag on sight.
 
-These are line patterns, not data-flow analysis. They are deliberately few and specific, run on
-every repository with no setup, and only block on lines the change added. For deeper analysis,
-configure a SARIF tool (Semgrep, CodeQL, Bandit, gosec, SpotBugs) in the project's security
+These are line patterns; `taint` adds data-flow analysis for Python. They are deliberately few and
+specific, run on every repository with no setup, and only block on lines the change added. For deeper
+analysis, configure a SARIF tool (Semgrep, CodeQL, Bandit, gosec, SpotBugs) in the project's security
 settings; its findings go through the same policy.
 """
 

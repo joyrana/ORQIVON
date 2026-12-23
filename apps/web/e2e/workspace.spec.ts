@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { expectAccessible } from "./axe";
+import { expectAccessible, watchPolicy } from "./axe";
 
 for (const scheme of ["light", "dark"] as const) {
   test(`sign-in, tokens and administration are accessible (${scheme})`, async ({ page }) => {
+    const policyHeld = watchPolicy(page);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Sign in to the workspace" })).toBeVisible();
@@ -28,6 +29,7 @@ for (const scheme of ["light", "dark"] as const) {
       .click();
     await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
     await expectAccessible(page, "administration: one person");
+    policyHeld();
   });
 }
 

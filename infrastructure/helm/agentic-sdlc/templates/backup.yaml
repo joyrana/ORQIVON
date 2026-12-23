@@ -90,4 +90,82 @@ spec:
             - name: backups
               persistentVolumeClaim:
                 claimName: {{ default (printf "%s-backups" (include "asw.fullname" .)) .Values.backup.existingClaim }}
+{{- if .Values.backup.drill.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "asw.fullname" . }}-restore-drill
+  labels:
+    {{- include "asw.labels" . | nindent 4 }}
+    app.kubernetes.io/component: restore-drill
+spec:
+  schedule: {{ .Values.backup.drill.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 21600
+      template:
+        metadata:
+          labels:
+            {{- include "asw.selector" . | nindent 12 }}
+            app.kubernetes.io/component: restore-drill
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: restore-drill
+              image: {{ include "asw.apiImage" . }}
+              command:
+                - agentic-sdlc
+                - restore-drill
+                - /backups
+                - --max-age-hours
+                - {{ .Values.backup.drill.maxAgeHours | quote }}
+              env:
+                {{- include "asw.env" . | nindent 16 }}
+              envFrom:
+                - secretRef:
+                    name: {{ .Values.existingSecret }}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 16 }}
+              volumeMounts:
+                - name: scratch
+                  mountPath: /tmp
+                - name: config
+                  mountPath: /etc/agentic-sdlc/config
+                  readOnly: true
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+          volumes:
+            - name: scratch
+              emptyDir:
+                sizeLimit: {{ .Values.backup.drill.scratchSize }}
+            - name: config
+              configMap:
+                name: {{ include "asw.fullname" . }}-config
+            - name: backups
+              persistentVolumeClaim:
+                claimName: {{ default (printf "%s-backups" (include "asw.fullname" .)) .Values.backup.existingClaim }}
+{{- end }}
 {{- end }}

@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from agentic_sdlc.security import injection
+
 ID_RE = re.compile(
     r"^\s*(?P<id>(?P<prefix>FR|NFR|BR|REQ|US|SR|CON)[-_ ]?(?P<num>\d{1,4}))\b[\s:.)\]\u2013\u2014-]*",
     re.IGNORECASE,
@@ -32,13 +34,6 @@ RULE_RE = re.compile(
 GWT_RE = re.compile(r"^\s*(given\b.+\bwhen\b.+\bthen\b|given\b|when\b.+\bthen\b)", re.IGNORECASE)
 AC_PREFIX_RE = re.compile(r"^\s*(AC[-\s]?\d*|acceptance criterion)\s*[:.)-]\s*", re.IGNORECASE)
 TBD_RE = re.compile(r"\b(TBD|TBC|to be (decided|confirmed|determined|defined))\b", re.IGNORECASE)
-INJECTION_RE = re.compile(
-    r"(ignore (all |any )?(previous|prior|above|earlier) (instructions|rules|prompts?))|"
-    r"(disregard (the |all |any )?(previous|prior|above|system) )|(you are now\b)|(system prompt)|"
-    r"(as an ai (model|assistant))|(approve (this|the) (release|architecture|change)s? (automatically|now))|"
-    r"(do not (ask|request) (for )?(human )?approval)|(bypass (the )?(approval|review|tests?))",
-    re.IGNORECASE,
-)
 VAGUE_TERMS = [
     "fast",
     "quickly",
@@ -509,24 +504,14 @@ def extract(blocks: list[dict[str, Any]], *, document_kind: str) -> dict[str, An
         reqs.append(req)
         return req
 
+    suspicious = injection.flagged(blocks)
     for block in blocks:
         text = _norm(block["text"])
         kind = block["kind"]
         section = " > ".join(block.get("section_path", [])).lower()
 
-        if INJECTION_RE.search(text):
-            questions.append(
-                {
-                    "kind": "injection_warning",
-                    "question": "This passage contains instructions aimed at automated agents. "
-                    "It was not used for "
-                    "extraction. Confirm whether it is a genuine requirement.",
-                    "block_id": block["block_id"],
-                    "quote": block["text"],
-                    "blocking": False,
-                    "requirement_key": None,
-                }
-            )
+        if block["block_id"] in suspicious:
+            questions.append(injection.warning(block))
             continue
 
         if kind == "heading":

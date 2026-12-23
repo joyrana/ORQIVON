@@ -10417,6 +10417,11 @@
             "type": "string",
             "title": "As Of"
           },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "description": "Not checked for longer than KNOWLEDGE_DOMAIN_STALE_DAYS"
+          },
           "concepts": {
             "type": "integer",
             "title": "Concepts"
@@ -10434,6 +10439,7 @@
           "description",
           "version",
           "as_of",
+          "stale",
           "concepts",
           "facts"
         ],

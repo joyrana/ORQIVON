@@ -200,7 +200,7 @@ function DomainPacks({ projectId }: { projectId: string }) {
           key={p.id}
           checked={project.domains.includes(p.id)}
           disabled={!canEdit || save.isPending}
-          label={`${p.title}: ${p.concepts} concepts and ${p.facts} rules, checked ${p.as_of}. ${p.description}`}
+          label={`${p.title}: ${p.concepts} concepts and ${p.facts} rules, checked ${p.as_of}${p.stale ? " (due for review)" : ""}. ${p.description}`}
           onChange={(_, d) =>
             save.mutate(d.checked ? [...project.domains, p.id] : project.domains.filter((x) => x !== p.id))
           }

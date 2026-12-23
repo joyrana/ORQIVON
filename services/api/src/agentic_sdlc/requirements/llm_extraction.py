@@ -26,6 +26,7 @@ from typing import Any
 from jsonschema import Draft202012Validator
 
 from agentic_sdlc.requirements import rules
+from agentic_sdlc.security import injection
 
 SYSTEM_PROMPT = """You are a business analyst extracting software requirements from a source document.
 
@@ -607,6 +608,12 @@ def extract(
     """Extract section by section. Raises ExtractionFailed if a section fails every attempt.
 
     reference, if given, returns domain background for a section (see DOMAIN_REFERENCE_RULE)."""
+    # Instructions aimed at an AI never reach the model; a reviewer decides what they are.
+    suspicious = injection.flagged(blocks)
+    held_back = [injection.warning(b) for b in blocks if b["block_id"] in suspicious]
+    if held_back:
+        warnings.append(f"{len(held_back)} passage(s) addressed to an AI were kept from the model")
+    blocks = [b for b in blocks if b["block_id"] not in suspicious]
     parts: list[dict[str, Any]] = []
     for section in sections(blocks):
         if before_section:
@@ -623,7 +630,9 @@ def extract(
                 reference=reference(section) if reference else "",
             )
         )
-    return merge(parts, blocks, warnings)
+    out = merge(parts, blocks, warnings)
+    out["questions"] = [*held_back, *out["questions"]]
+    return out
 
 
 def _extract_section(

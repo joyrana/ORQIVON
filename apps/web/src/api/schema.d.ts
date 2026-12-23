@@ -2652,6 +2652,11 @@ export interface components {
             version: string;
             /** As Of */
             as_of: string;
+            /**
+             * Stale
+             * @description Not checked for longer than KNOWLEDGE_DOMAIN_STALE_DAYS
+             */
+            stale: boolean;
             /** Concepts */
             concepts: number;
             /** Facts */

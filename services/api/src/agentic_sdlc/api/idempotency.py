@@ -65,19 +65,12 @@ class IdempotencyMiddleware:
             await self.app(scope, receive, send)  # it will be refused with the usual answer
             return
 
-        # Uploads are bounded by the endpoints themselves; read at most what they would accept.
-        from agentic_sdlc.core.settings import get_settings
-
-        limit = get_settings().max_upload_bytes + 1024 * 1024
         body = b""
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             body += message.get("body", b"")
-            if len(body) > limit:
-                await _reply(send, 413, _error("payload_too_large", "the request body is too large"))
-                return
             if not message.get("more_body"):
                 break
         content_type = headers.get(b"content-type", b"")
@@ -94,6 +87,10 @@ class IdempotencyMiddleware:
         found = await run_in_threadpool(_claim, user_id, key, fingerprint)
         if found is not None:
             status, payload, replayed = found
+            try:  # the app, which counts requests, is not reached
+                await run_in_threadpool(_count_request, headers.get(b"authorization"))
+            except DomainError as exc:
+                status, payload, replayed = exc.status_code, _error(exc.code, exc.message), False
             await _reply(send, status, payload, replayed=replayed)
             return
 
@@ -167,6 +164,17 @@ def _user(authorization: bytes | None) -> str:
 
 def _refused(status: int, code: str, message: str) -> tuple[int, str, bool]:
     return status, _error(code, message), False
+
+
+def _count_request(authorization: bytes | None) -> None:
+    from agentic_sdlc.api.deps import limiter
+    from agentic_sdlc.auth.service import authenticate
+    from agentic_sdlc.core.db import SessionLocal
+    from agentic_sdlc.core.settings import get_settings
+
+    with SessionLocal() as db:
+        principal = authenticate(db, authorization.decode("latin-1") if authorization else None)
+    limiter.check(str(principal.token_id or principal.user_id), get_settings().rate_limit_per_minute)
 
 
 def _claim(owner: str, key: str, fingerprint: str) -> tuple[int, str, bool] | None:

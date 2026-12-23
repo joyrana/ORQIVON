@@ -148,6 +148,14 @@ backup:
   existingClaim: ""      # defaults to a new ReadWriteOnce claim of backup.size
   storageClass: ""
   size: 100Gi
+  # Every week, restore the newest backup into a scratch database and check what comes back. Create an
+  # empty database for it and put its URL in existingSecret as RESTORE_DRILL_DATABASE_URL. The job
+  # refuses a database that is neither empty nor its own. scratchSize holds the unpacked files.
+  drill:
+    enabled: false
+    schedule: "43 3 * * 0"
+    maxAgeHours: 26
+    scratchSize: 20Gi
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1Gi }

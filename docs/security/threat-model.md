@@ -24,7 +24,7 @@ approval records, audit log, deployment targets.
 | T2 | Agent approves its own work | Approvals require a *human* principal holding the gate role; service accounts have no roles | Verified by tests |
 | T3 | Approval for a different artifact than reviewed | Approval binds to content hash; changed artifact → request `stale`, decision 409 | Verified by tests |
 | T4 | Cross-project data access | Every route resolves project membership; deny by default | Verified by tests |
-| T5 | Prompt injection in documents | Content is passed to models only inside delimited data sections; system policy never sourced from documents; injection-like phrases flagged as warnings; extracted items must quote text that exists at the cited locator | Verified (heuristic + locator check) |
+| T5 | Prompt injection in documents | Content is passed to models only inside delimited data sections; system policy never sourced from documents; passages addressed to an AI are removed before a model sees the document and put to a reviewer, found by patterns that see through common disguises and by an optional classifier; extracted items must quote text that exists at the cited locator | Verified (`evals/injection`, `test_taint_and_injection.py`); reworded instructions get past the patterns (residual) |
 | T6 | Malicious DOCX (zip bomb, XXE, path traversal) | Size limit, zip entry count/uncompressed-size limits, magic check, `python-docx` (lxml with entity resolution disabled), no archive extraction to disk | Verified by tests |
 | T7 | Generated code escapes / exfiltrates | Sandbox: separate network namespace (no network), PID namespace, non-root uid, `no_new_privs`, all capabilities dropped, masked secret paths, scrubbed environment, CPU/memory/file/process limits, wall-clock timeout | Verified by tests (namespace backend) |
 | T8 | Sandbox reads host files | Namespace backend builds a fresh root (read-only `/usr`, toolchains, dependency caches, a minimal generated `/etc` plus a short read-only allow-list, private `/dev` `/proc` `/tmp`, the one workspace) and `pivot_root`s into it; the old root is detached. Docker backend: read-only image root, optional gVisor (`SANDBOX_DOCKER_RUNTIME=runsc`) | Verified by tests: a world-readable host file and another run's workspace are not visible; root, `/usr` and toolchain are read-only. The masking-only fallback (`SANDBOX_ISOLATED_ROOT=false`) is shown by a test to be weaker |
@@ -62,8 +62,10 @@ approval records, audit log, deployment targets.
 - The namespace sandbox shares the host kernel; a kernel vulnerability could break isolation.
   For untrusted code on shared hosts, use the Docker backend with gVisor (`runsc`).
 - Dev authentication mode seeds known tokens; it refuses to start when `APP_ENV=production`.
-- Heuristic injection detection is a signal, not a guarantee; the real control is that
+- Injection detection by patterns misses reworded instructions (0 of 5 in our own test set); a classifier
+  (`INJECTION_GUARD_URL`) is optional and none has been measured. The real control is that
   documents cannot change policy, tools or permissions.
-- Built-in code rules are line patterns, not data-flow analysis; add a SARIF analyser (Semgrep, CodeQL) for depth.
+- Built-in data-flow analysis covers Python, one file at a time; other languages have line patterns only. Add a
+  SARIF analyser (Semgrep, CodeQL) for depth.
 - Contradiction detection is heuristic: recall is 1.0 on the 20 labelled cases, but unusual
   synonyms for the same subject can still be missed.
