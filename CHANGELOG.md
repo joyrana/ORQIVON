@@ -12,6 +12,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Release workflow: tagging `vX.Y.Z` publishes signed container images and the Helm chart to GitHub
   Container Registry and creates a GitHub release.
 - DCO check on pull requests.
+- Compliance pack (data flows, control mapping, AI system card), API versioning policy, roadmap, and guides
+  for SAML through a broker and for rotating secrets.
 - Monthly model budgets for a project (Settings) and the whole workspace (`MAX_COST_USD_PER_MONTH`).
 - Helm: optional autoscaling for the API and web, disruption budgets for workers and web, and a Grafana
   dashboard.
