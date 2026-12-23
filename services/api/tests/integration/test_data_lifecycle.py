@@ -55,6 +55,12 @@ def make_due(pid: str) -> uuid.UUID:
     return uuid.UUID(pid)
 
 
+def model_spend(client: TestClient) -> float:
+    prefix = 'asw_model_cost_usd_total{estimated="false"} '
+    lines = client.get("/api/v1/metrics").text.splitlines()
+    return next(float(line.removeprefix(prefix)) for line in lines if line.startswith(prefix))
+
+
 def project_tables() -> list[str]:
     with get_engine().connect() as c:
         return list(
@@ -116,11 +122,22 @@ def test_purge_removes_every_trace_but_the_audit_trail(client: TestClient, proje
         db.add(run)
         db.flush()
         thread = run.thread_id
+        db.add(
+            TokenUsage(
+                project_id=uuid.UUID(pid),
+                run_id=run.id,
+                model_id="m",
+                input_tokens=7,
+                cost_usd=123.0,
+                is_estimated=False,
+            )
+        )
     write_checkpoint(thread)
     repos = client.get(f"/api/v1/projects/{pid}/repositories", headers=H("owner")).json()
     copies = [s.data_dir / "repositories" / r["id"] for r in repos]
     assert copies and all(c.exists() for c in copies)
 
+    spend = model_spend(client)
     assert request_deletion(client, project).status_code == 202
     make_due(pid)
     with session_scope() as db:
@@ -130,6 +147,7 @@ def test_purge_removes_every_trace_but_the_audit_trail(client: TestClient, proje
     drain()
 
     assert client.get(f"/api/v1/projects/{pid}", headers=H("owner")).status_code == 404
+    assert model_spend(client) == spend >= 123
     tables = project_tables()
     assert len(tables) > 15
     with get_engine().connect() as c:
