@@ -3,14 +3,14 @@
 #   docker build -f infrastructure/docker/api.Dockerfile --target worker .   (adds the test toolchain)
 
 # The locked dependency set as hash-pinned requirements files, so builds are reproducible.
-FROM python:3.12-slim AS requirements
+FROM python:3.15-slim AS requirements
 RUN pip install --no-cache-dir uv==0.11.32
 WORKDIR /lock
 COPY services/api/pyproject.toml services/api/uv.lock ./
 RUN uv export --frozen --no-emit-project -o api.txt \
  && uv export --frozen --no-emit-project --extra sandbox -o worker.txt
 
-FROM python:3.12-slim AS base
+FROM python:3.15-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 # PostgreSQL 17 client tools (from the PostgreSQL project's apt repository) for `agentic-sdlc backup`;
 # pg_dump must be at least as new as the server it dumps.

@@ -5,7 +5,7 @@
 # network and no capabilities (see execution/sandbox.py).
 #
 #   docker build -f infrastructure/docker/sandbox.Dockerfile -t orqivon-sandbox:1 .
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 RUN python -m venv /opt/asw-sandbox \
  && /opt/asw-sandbox/bin/pip install --no-cache-dir --disable-pip-version-check "pytest==9.2.0" \
