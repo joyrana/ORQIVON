@@ -19,8 +19,8 @@ agentic-sdlc verify-backup /backups/asw-backup-20261113T021700Z.tar
 
 A backup is one tar file: a `pg_dump` of the database, the data directory, and a manifest with
 the app version, the schema revision and SHA-256 checksums. The database is dumped first and
-the files copied after it; stored objects are only ever added, so every file the database
-refers to is in the archive. The file is written as owner-only and appears only when complete.
+the files copied after it; stored objects are removed only once nothing has referred to them for
+a day, so every file the database refers to is in the archive. The file is written as owner-only and appears only when complete.
 
 In Kubernetes, enable the CronJob (`backup.enabled: true`). It writes to its own volume and
 deletes backups older than `backup.retentionDays`. **Copy that volume off the cluster** (Velero,
@@ -32,6 +32,9 @@ For a smaller RPO, also use your database's point-in-time recovery and snapshot 
 volume on the same schedule.
 
 ## Restoring
+
+A backup contains projects and people deleted after it was taken. Repeat those deletions after
+restoring ([data lifecycle](data-lifecycle.md)).
 
 Restore into a **fresh** installation (new database, empty `/data`) whenever you can.
 
