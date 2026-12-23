@@ -55,6 +55,11 @@ SCENARIOS: dict[str, dict[str, Any]] = {
             "source": "https://osv.mirror.internal",
         },
     },
+    "autoscaling": {
+        "api": {"autoscaling": {"enabled": True}},
+        "web": {"autoscaling": {"enabled": True, "maxReplicas": 3}},
+        "metrics": {"dashboard": {"enabled": True}},
+    },
     "knowledge-trustgraph": {
         "knowledge": {"backend": "trustgraph"},
     },
@@ -73,6 +78,18 @@ INVALID: dict[str, tuple[dict[str, Any], str]] = {
     "no-persistence-ha": (
         {"persistence": {"enabled": False}},
         "persistence.enabled=false",
+    ),
+    "rwo-autoscaled": (
+        {
+            "api": {"replicas": 1, "autoscaling": {"enabled": True}},
+            "worker": {"replicas": 1},
+            "persistence": {"accessMode": "ReadWriteOnce"},
+        },
+        "ReadWriteOnce",
+    ),
+    "autoscaling-max-below-min": (
+        {"api": {"replicas": 9, "autoscaling": {"enabled": True}}},
+        "api.autoscaling.maxReplicas",
     ),
     "http-in-production": (
         {"publicBaseUrl": "http://asw.example.com"},
@@ -240,7 +257,11 @@ def policy(name: str, docs: list[dict[str, Any]], values: dict[str, Any]) -> lis
     ):
         if bool(values["config"][key]) != (file_ in env):
             errors.append(f"api: {file_} wiring does not match config.{key}")
-    cm = next(d for d in docs if d["kind"] == "ConfigMap")
+    cm = next(
+        d
+        for d in docs
+        if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-config")
+    )
     for key, f in (
         ("identity", "identity.yaml"),
         ("gitConnections", "git-connections.yaml"),
@@ -269,7 +290,27 @@ def policy(name: str, docs: list[dict[str, Any]], values: dict[str, Any]) -> lis
         ]
         if not worker_np or worker_np[0]["spec"]["ingress"] != []:
             errors.append("networkpolicy: the worker must accept no inbound traffic")
+    for d in docs:
+        if d["metadata"]["name"].endswith("-dashboard") and not json.loads(
+            d["data"]["orqivon-overview.json"]
+        )["panels"]:
+            errors.append("dashboard: no panels")
+    for part in ("api", "worker", "web"):
+        if ("PodDisruptionBudget", f"asw-agentic-sdlc-{part}") not in kinds:
+            errors.append(f"{part}: no PodDisruptionBudget")
+    for part in ("api", "web"):
+        deployment = next(
+            d
+            for d in docs
+            if d["kind"] == "Deployment" and d["metadata"]["name"].endswith(f"-{part}")
+        )
+        scaled = values[part]["autoscaling"]["enabled"]
+        if ("replicas" in deployment["spec"]) == scaled:
+            errors.append(f"{part}: replicas must be left to the autoscaler when it is on")
     expected = {
+        ("HorizontalPodAutoscaler", "asw-agentic-sdlc-api"): values["api"]["autoscaling"]["enabled"],
+        ("HorizontalPodAutoscaler", "asw-agentic-sdlc-web"): values["web"]["autoscaling"]["enabled"],
+        ("ConfigMap", "asw-agentic-sdlc-dashboard"): values["metrics"]["dashboard"]["enabled"],
         ("Job", "asw-agentic-sdlc-migrate"): values["migrations"]["enabled"],
         ("ServiceMonitor", "asw-agentic-sdlc"): values["metrics"]["serviceMonitor"][
             "enabled"

@@ -17,6 +17,12 @@ class Settings(BaseSettings):
 
     app_env: Literal["development", "test", "staging", "production"] = "development"
     database_url: str = "postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc"
+    # Connections per process: up to pool_size + max_overflow for requests and jobs, plus up to 5 for
+    # rate limits and token bookkeeping. Keep the total over all pods below max_connections.
+    db_pool_size: int = Field(default=10, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    db_pool_timeout_s: int = Field(default=30, ge=1)  # wait for a free connection, then fail
+    db_pool_recycle_s: int = Field(default=1800, ge=-1)  # replace older connections; -1: never
     # DEBUG for local troubleshooting (./dev.sh --debug); "text" is readable in a terminal,
     # "json" is what log pipelines parse (the default, and what production should use).
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

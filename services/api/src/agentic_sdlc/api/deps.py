@@ -58,7 +58,7 @@ class _PostgresLimiter:
 
         from sqlalchemy import text
 
-        from agentic_sdlc.core.db import get_engine as engine
+        from agentic_sdlc.core.db import side_engine as engine
 
         with engine().begin() as conn:
             row = conn.execute(
@@ -80,7 +80,7 @@ class _PostgresLimiter:
     def reset(self) -> None:
         from sqlalchemy import text
 
-        from agentic_sdlc.core.db import get_engine as engine
+        from agentic_sdlc.core.db import side_engine as engine
 
         with engine().begin() as conn:
             conn.execute(text("DELETE FROM rate_limit_windows"))
@@ -123,7 +123,7 @@ def _record_use(token_id: uuid.UUID) -> None:
     """Note when an API token was last used, to the nearest five minutes, on its own transaction."""
     from sqlalchemy import text
 
-    from agentic_sdlc.core.db import get_engine as engine
+    from agentic_sdlc.core.db import side_engine as engine
 
     with engine().begin() as conn:
         conn.execute(

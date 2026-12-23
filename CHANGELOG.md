@@ -12,6 +12,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Release workflow: tagging `vX.Y.Z` publishes signed container images and the Helm chart to GitHub
   Container Registry and creates a GitHub release.
 - DCO check on pull requests.
+- Helm: optional autoscaling for the API and web, disruption budgets for workers and web, and a Grafana
+  dashboard.
+- Database connection pool settings (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT_S`,
+  `DB_POOL_RECYCLE_S`).
 - API tokens people create themselves: read-only or read and write, optionally for one project, always
   expiring. `create-token` issues one on the server for a first administrator or break-glass access.
 - Approval gates can require a recent second factor (`APPROVAL_MFA_GATES`), verified by the identity
@@ -32,6 +36,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `orqivon-web`).
 
 ### Fixed
+- Under load, API requests could wait on each other for a second database connection until they timed
+  out. Rate limiting now has its own small pool.
 - Projects with any history could not be deleted: the foreign key from the append-only audit trail
   made the database refuse. The trail now keeps the ids of deleted projects.
 
