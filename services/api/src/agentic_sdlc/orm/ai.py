@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -90,6 +91,7 @@ class ToolInvocation(IdMixin, TimestampMixin, Base):
 
 class TokenUsage(IdMixin, TimestampMixin, Base):
     __tablename__ = "token_usage"
+    __table_args__ = (Index("ix_token_usage_created_at", "created_at"),)
 
     project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     run_id: Mapped[uuid.UUID | None] = mapped_column(

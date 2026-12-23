@@ -20,6 +20,7 @@ from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.core.storage import get_storage
 from agentic_sdlc.documents.normalize import normalize_docx, normalize_text
 from agentic_sdlc.events import service as events
+from agentic_sdlc.models.spend import monthly_guard
 from agentic_sdlc.orm import DocumentBlock, DocumentVersion, SourceDocument, User
 from agentic_sdlc.requirements.service import persist_extraction
 from agentic_sdlc.seed import agent_email
@@ -120,7 +121,8 @@ def extract(state: IntakeState) -> IntakeState:
                         max_tokens=s.max_tokens,
                         max_cost_usd=s.max_cost_usd,
                         max_wall_clock_s=s.max_wall_clock_s,
-                    )
+                    ),
+                    monthly=monthly_guard(doc.project_id),
                 ),
             )
             result = SkillRuntime().execute(

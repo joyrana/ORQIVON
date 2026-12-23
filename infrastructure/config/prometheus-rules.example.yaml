@@ -34,6 +34,11 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: Model spend in the last 24 hours exceeded USD 200.
+      - alert: AswModelBudget
+        expr: max(asw_model_cost_usd_month) / max(asw_model_budget_usd_month) > 0.8
+        labels: { severity: warning }
+        annotations:
+          summary: Over 80% of this month's model budget is spent; at 100%, calls to paid models stop.
       - alert: AswRunsFailing
         expr: increase(max(asw_workflow_runs{status="failed"})[1h:5m]) > 5
         labels: { severity: warning }
