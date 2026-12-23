@@ -152,6 +152,17 @@ func indent(n int, s string) string {
 	return pad + strings.ReplaceAll(s, "\n", "\n"+pad)
 }
 
+// chartFiles is Helm's .Files, as far as the chart uses it: like Helm, a missing file reads as "".
+type chartFiles string
+
+func (dir chartFiles) Get(name string) string {
+	b, err := os.ReadFile(filepath.Join(string(dir), filepath.Clean("/"+name)))
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
 func main() {
 	if len(os.Args) != 2 {
 		fmt.Fprintln(os.Stderr, "usage: helm-render CHART_DIR < context.json")
@@ -168,6 +179,7 @@ func main() {
 	name, _ := chart["Name"].(string)
 	base := name + "/templates"
 	ctx["Template"] = map[string]any{"BasePath": base}
+	ctx["Files"] = chartFiles(chartDir)
 
 	root := template.New("root")
 	funcs := template.FuncMap{

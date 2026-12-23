@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -197,3 +198,37 @@ def test_traces_are_exported_over_otlp(monkeypatch: pytest.MonkeyPatch) -> None:
     assert received and received[0]["type"] == "application/x-protobuf"
     assert b"asw-test-service" in received[0]["body"] and b"workflow.stage" in received[0]["body"]
     assert received[0]["auth"] == "collector-key"
+
+
+def test_requests_holding_every_connection_can_still_be_rate_limited(client: TestClient) -> None:
+    """The limiter must not need a connection from the pool the request itself is using."""
+    from agentic_sdlc.api.deps import _postgres
+    from agentic_sdlc.core.db import get_engine
+
+    engine = get_engine()
+    s = get_settings()
+    held = []
+    try:
+        for _ in range(s.db_pool_size + s.db_max_overflow - engine.pool.checkedout()):  # type: ignore[attr-defined]
+            conn = engine.connect()
+            conn.execute(text("select 1"))
+            held.append(conn)
+        started = time.monotonic()
+        _postgres.check(f"pool-{uuid.uuid4()}", 5)
+        assert time.monotonic() - started < 5
+    finally:
+        for conn in held:
+            conn.close()
+
+
+def test_dashboard_and_alerts_only_use_metrics_that_exist(client: TestClient, project: dict) -> None:
+    exposed = client.get("/api/v1/metrics").text
+    known = set(re.findall(r"^# TYPE (\w+)", exposed, re.M))
+    known |= {f"{m}_{part}" for m in list(known) for part in ("bucket", "sum", "count")}
+    root = Path(__file__).resolve().parents[4] / "infrastructure"
+    for path in (
+        "helm/agentic-sdlc/dashboards/orqivon-overview.json",
+        "config/prometheus-rules.example.yaml",
+    ):
+        used = set(re.findall(r"\basw_\w+", (root / path).read_text()))
+        assert used and used <= known, f"{path}: {used - known}"

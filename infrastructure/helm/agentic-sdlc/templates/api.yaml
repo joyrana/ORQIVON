@@ -6,7 +6,9 @@ metadata:
     {{- include "asw.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
+  {{- if not .Values.api.autoscaling.enabled }}
   replicas: {{ .Values.api.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "asw.selector" . | nindent 6 }}
