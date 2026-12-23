@@ -52,7 +52,35 @@ def get_engine(url: str | None = None) -> Engine:
     # SQL_ECHO=true logs every statement (through logging, so it uses the configured format).
     if get_settings().sql_echo:
         logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
-    return create_engine(url or get_settings().database_url, pool_pre_ping=True, future=True)
+    s = get_settings()
+    return create_engine(
+        url or s.database_url,
+        pool_pre_ping=True,
+        pool_size=s.db_pool_size,
+        max_overflow=s.db_max_overflow,
+        pool_timeout=s.db_pool_timeout_s,
+        pool_recycle=s.db_pool_recycle_s,
+        future=True,
+    )
+
+
+@lru_cache
+def side_engine() -> Engine:
+    """A small separate pool for short writes made while a request already holds a connection.
+
+    Taking a second connection from the main pool could deadlock under load: every connection held by
+    a request that is waiting for one more.
+    """
+    s = get_settings()
+    return create_engine(
+        s.database_url,
+        pool_pre_ping=True,
+        pool_size=2,
+        max_overflow=3,
+        pool_timeout=s.db_pool_timeout_s,
+        pool_recycle=s.db_pool_recycle_s,
+        future=True,
+    )
 
 
 @lru_cache

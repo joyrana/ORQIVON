@@ -85,3 +85,16 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "asw.fullname" . }}-worker
+  labels:
+    {{- include "asw.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "asw.selector" . | nindent 6 }}
+      app.kubernetes.io/component: worker
