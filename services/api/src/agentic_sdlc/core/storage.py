@@ -35,6 +35,8 @@ class LocalObjectStorage:
             tmp.write_bytes(data)
             tmp.chmod(0o600)
             tmp.replace(path)
+        else:
+            path.touch()  # in use again: keeps lifecycle.retention.sweep_objects away
         return key
 
     def get(self, key: str) -> bytes:

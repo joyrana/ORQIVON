@@ -39,7 +39,21 @@ def handlers() -> dict[str, Handler]:
         "integrations.notify": handle_notify,
         "backlog.sync": handle_backlog_sync,
         "knowledge.sync": handle_knowledge_sync,
+        "project.purge": handle_project_purge,
+        "maintenance": handle_maintenance,
     }
+
+
+def handle_project_purge(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
+    from agentic_sdlc.lifecycle.projects import purge
+
+    purge(uuid.UUID(payload["project_id"]))
+
+
+def handle_maintenance(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
+    from agentic_sdlc.lifecycle.retention import run_maintenance
+
+    run_maintenance()
 
 
 def handle_notify(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
@@ -239,6 +253,7 @@ def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
     configure_logging()
     configure_tracing("agentic-sdlc-worker")
     from agentic_sdlc.core.db import session_scope as scope
+    from agentic_sdlc.lifecycle.retention import enqueue_daily
     from agentic_sdlc.models.registry import get_registry
     from agentic_sdlc.skills.registry import get_skill_registry
 
@@ -266,11 +281,16 @@ def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
     started = utcnow()
     jobs_done = 0
     last_beat = 0.0
+    next_maintenance = 0.0
     log(logger, logging.INFO, "worker started", worker_id=worker_id)
     while not stop:
         if time.monotonic() - last_beat > HEARTBEAT_S:
             heartbeat(worker_id, started, jobs_done)
             last_beat = time.monotonic()
+        if time.monotonic() >= next_maintenance:
+            with scope() as db:
+                enqueue_daily(db)
+            next_maintenance = time.monotonic() + 3600
         if process_one():
             jobs_done += 1
         else:

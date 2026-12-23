@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from agentic_sdlc.auth.policy import permissions_for
 from agentic_sdlc.core.db import utcnow
-from agentic_sdlc.core.errors import Forbidden, NotFound, Unauthorized
+from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, Unauthorized
 from agentic_sdlc.orm import ApiToken, Membership, Project, User
 
 TOKEN_PREFIX = "asw_"  # noqa: S105 - a prefix, not a secret
@@ -118,4 +118,14 @@ def authorize(db: Session, principal: Principal, project_id: uuid.UUID, permissi
         raise NotFound("project not found")
     if permission not in permissions_for(roles, is_admin=principal.is_admin):
         raise Forbidden(f"missing permission '{permission}'", details={"permission": permission})
+    if not permission.endswith(".read") and permission != "project.delete":
+        ensure_writable(project)
     return project
+
+
+def ensure_writable(project: Project) -> None:
+    if project.deletion_due_at is not None:
+        raise Conflict(
+            "the project is scheduled for deletion and read-only; cancel the deletion first",
+            details={"deletion_due_at": project.deletion_due_at.isoformat()},
+        )

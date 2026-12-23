@@ -12,16 +12,24 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Release workflow: tagging `vX.Y.Z` publishes signed container images and the Helm chart to GitHub
   Container Registry and creates a GitHub release.
 - DCO check on pull requests.
+- Data lifecycle: retention settings, project deletion with a grace period, `export-user` and
+  `erase-user` commands, and workspace-wide audit export (`GET /api/v1/audit/export`).
 - Security workflow: CodeQL, gitleaks over the full history, image vulnerability scans and OpenSSF
   Scorecard.
 
 ### Changed
 - Every install path (CI, `setup.sh`, `make setup`, container images) installs exactly what
   `services/api/uv.lock` pins; image dependencies are hash-checked.
+- Finished runs' checkpoints and background jobs are now deleted after 30 days, and dead tokens after
+  90. Set the `RETENTION_*_DAYS` settings to 0 before upgrading to keep them.
 - The worker has its own image, `ghcr.io/joyrana/orqivon-worker`; the API image no longer carries
   pytest. Helm: set `image.worker` if you mirror images.
 - The Helm chart now defaults to the published images (`ghcr.io/joyrana/orqivon-api` and
   `orqivon-web`).
+
+### Fixed
+- Projects with any history could not be deleted: the foreign key from the append-only audit trail
+  made the database refuse. The trail now keeps the ids of deleted projects.
 
 ## [0.1.0]
 

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import uuid
 from collections import defaultdict
+from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Query
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import select, text
 
 from agentic_sdlc import __version__
 from agentic_sdlc.api.deps import DB, CurrentPrincipal
 from agentic_sdlc.api.schemas import DevUser, MeOut, SystemInfo
+from agentic_sdlc.core.errors import Forbidden
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.orm import Membership
 from agentic_sdlc.seed import DEV_USERS
@@ -86,8 +90,6 @@ def prometheus_metrics(db: DB, authorization: Annotated[str | None, Header()] = 
     import hmac
     import os
 
-    from fastapi.responses import PlainTextResponse
-
     from agentic_sdlc.core import metrics
     from agentic_sdlc.core.errors import Unauthorized
 
@@ -102,7 +104,6 @@ def prometheus_metrics(db: DB, authorization: Annotated[str | None, Header()] = 
 @router.get("/system/workers")
 def workers(db: DB, principal: CurrentPrincipal) -> list[dict[str, Any]]:
     """Live worker processes (heartbeat within 90 s) and their sandbox status. Administrators only."""
-    from agentic_sdlc.core.errors import Forbidden
     from agentic_sdlc.workflows.worker import live_workers
 
     if not principal.is_admin:
@@ -119,6 +120,32 @@ def workers(db: DB, principal: CurrentPrincipal) -> list[dict[str, Any]]:
         }
         for w in live_workers(db)
     ]
+
+
+@router.get("/audit/export", response_class=PlainTextResponse)
+def export_audit(
+    db: DB,
+    principal: CurrentPrincipal,
+    after: Annotated[int, Query(ge=0, description="Return events with a greater id")] = 0,
+    limit: Annotated[int, Query(ge=1, le=10_000)] = 1000,
+    project_id: uuid.UUID | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+) -> PlainTextResponse:
+    """The workspace's audit trail as JSON Lines, oldest first. Administrators only.
+
+    To follow the trail, pass the `X-Next-After` response header as `after` in the next call.
+    """
+    from agentic_sdlc.audit import export
+
+    if not principal.is_admin:
+        raise Forbidden("administrators only")
+    rows = export.export_page(db, after=after, limit=limit, project_id=project_id, since=since, until=until)
+    return PlainTextResponse(
+        export.to_jsonl(rows),
+        media_type="application/x-ndjson",
+        headers={"X-Next-After": str(rows[-1]["id"] if rows else after)},
+    )
 
 
 def _model_configured() -> bool:

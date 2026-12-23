@@ -18,6 +18,7 @@ from agentic_sdlc.api.schemas import (
     MemberOut,
     Page,
     ProjectCreate,
+    ProjectDeletion,
     ProjectOut,
     ProjectSummary,
     ProjectUpdate,
@@ -29,6 +30,7 @@ from agentic_sdlc.api.schemas import (
 from agentic_sdlc.auth.service import authorize
 from agentic_sdlc.core.db import SessionLocal
 from agentic_sdlc.events import service as events
+from agentic_sdlc.lifecycle import projects as lifecycle
 from agentic_sdlc.orm import AuditEvent, Project, ProjectRepository
 from agentic_sdlc.projects import service
 from agentic_sdlc.projects.summary import project_summary
@@ -91,6 +93,30 @@ def update_project(
         expected_version=body.expected_version,
         changes=body.model_dump(exclude={"expected_version"}, exclude_none=True),
     )
+    db.commit()
+    return project
+
+
+@router.post("/projects/{project_id}/deletion", response_model=ProjectOut, status_code=202)
+def request_deletion(
+    body: ProjectDeletion,
+    db: DB,
+    principal: CurrentPrincipal,
+    project: Annotated[Project, Depends(project_permission("project.delete"))],
+) -> Project:
+    """Schedule permanent deletion after the grace period; the project is read-only until then."""
+    lifecycle.request_deletion(db, principal, project, confirm_key=body.confirm_key)
+    db.commit()
+    return project
+
+
+@router.delete("/projects/{project_id}/deletion", response_model=ProjectOut)
+def cancel_deletion(
+    db: DB,
+    principal: CurrentPrincipal,
+    project: Annotated[Project, Depends(project_permission("project.delete"))],
+) -> Project:
+    lifecycle.cancel_deletion(db, principal, project)
     db.commit()
     return project
 

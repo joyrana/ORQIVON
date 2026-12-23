@@ -35,6 +35,14 @@ class Settings(BaseSettings):
     dev_seed_users: bool = True
     token_ttl_days: int = 30
 
+    # Data lifecycle (lifecycle/). 0 keeps that kind of data until its project is deleted.
+    project_deletion_grace_days: int = Field(default=7, ge=0, le=90)
+    retention_checkpoints_days: int = Field(default=30, ge=0)  # LangGraph state of finished runs
+    retention_jobs_days: int = Field(default=30, ge=0)  # finished queue entries
+    retention_tokens_days: int = Field(default=90, ge=0)  # expired or revoked tokens
+    retention_agent_traces_days: int = Field(default=0, ge=0)  # agent inputs, outputs, tool calls
+    retention_events_days: int = Field(default=0, ge=0)  # the activity feed
+
     # Uploads
     max_upload_bytes: int = 10 * 1024 * 1024
     max_docx_entries: int = 2000

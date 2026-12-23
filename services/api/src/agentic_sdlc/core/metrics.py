@@ -73,7 +73,7 @@ def _labels(**kv: Any) -> str:
 
 def render(db: Session) -> str:
     from agentic_sdlc.core.db import utcnow
-    from agentic_sdlc.orm import ApprovalRequest, TokenUsage, WorkflowJob, WorkflowRun
+    from agentic_sdlc.orm import ApprovalRequest, AuditEvent, TokenUsage, WorkflowJob, WorkflowRun
     from agentic_sdlc.workflows.worker import live_workers
 
     out: list[str] = []
@@ -138,17 +138,27 @@ def render(db: Session) -> str:
             func.sum(TokenUsage.cost_usd),
         ).group_by(TokenUsage.is_estimated)
     ).all()
+    totals: dict[str, list[float]] = {}
+    for estimated, used, cost in usage:
+        totals[str(bool(estimated)).lower()] = [float(used or 0), float(cost or 0)]
+    # Counters must not fall when a project is deleted: Prometheus would read a reset and report the
+    # whole remaining total as new spend.
+    for details in db.scalars(select(AuditEvent.details).where(AuditEvent.action == "project.deleted")):
+        for label, past in (details.get("usage") or {}).items():
+            total = totals.setdefault(label, [0.0, 0.0])
+            total[0] += float(past["used"])
+            total[1] += float(past["cost_usd"])
     metric(
         "asw_model_tokens_total",
         "counter",
         "Model tokens used, by whether usage was estimated",
-        [({"estimated": str(bool(e)).lower()}, float(t or 0)) for e, t, _ in usage],
+        [({"estimated": e}, t) for e, (t, _) in sorted(totals.items())],
     )
     metric(
         "asw_model_cost_usd_total",
         "counter",
         "Model cost in USD, by whether usage was estimated",
-        [({"estimated": str(bool(e)).lower()}, float(c or 0)) for e, _, c in usage],
+        [({"estimated": e}, c) for e, (_, c) in sorted(totals.items())],
     )
     from agentic_sdlc.orm import KnowledgeSyncState
 
