@@ -25,7 +25,7 @@ from agentic_sdlc.auth.service import Principal
 from agentic_sdlc.core.db import session_scope, utcnow
 from agentic_sdlc.core.errors import Conflict, ValidationFailed
 from agentic_sdlc.core.settings import get_settings
-from agentic_sdlc.orm import KnowledgeSyncState, Project, ProjectRepository, WorkflowRun
+from agentic_sdlc.orm import KnowledgeSyncState, Project, ProjectRepository, TokenUsage, WorkflowRun
 from agentic_sdlc.workflows import jobs
 
 FINISHED = ("completed", "escalated", "cancelled", "failed")
@@ -124,13 +124,27 @@ def purge(project_id: uuid.UUID) -> bool:
             project_id=project_id,
             target_type="project",
             target_id=project_id,
-            details={"key": project.key, "runs": len(threads)},
+            details={"key": project.key, "runs": len(threads), "usage": _usage(db, project_id)},
         )
         db.flush()
         db.execute(
             delete(Project).where(Project.id == project_id).execution_options(synchronize_session=False)
         )
     return True
+
+
+def _usage(db: Session, project_id: uuid.UUID) -> dict[str, dict[str, float]]:
+    """Model use, kept in the audit trail so lifetime totals (core.metrics) never go down."""
+    rows = db.execute(
+        select(
+            TokenUsage.is_estimated,
+            func.sum(TokenUsage.input_tokens + TokenUsage.output_tokens),
+            func.sum(TokenUsage.cost_usd),
+        )
+        .where(TokenUsage.project_id == project_id)
+        .group_by(TokenUsage.is_estimated)
+    )
+    return {str(bool(e)).lower(): {"used": int(t or 0), "cost_usd": float(c or 0)} for e, t, c in rows}
 
 
 def _purge_knowledge_graph(db: Session, project_id: uuid.UUID) -> None:
