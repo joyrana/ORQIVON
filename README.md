@@ -23,7 +23,7 @@ specialized agents with humans in charge of every consequential decision.**
 ![Tests](https://img.shields.io/badge/tests-pytest%20%C2%B7%20Vitest%20%C2%B7%20Playwright-6E9F18)
 ![Evals](https://img.shields.io/badge/evals-baseline%20gated-8A2BE2)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
-[![ADRs](https://img.shields.io/badge/ADRs-6-informational)](docs/decisions)
+[![ADRs](https://img.shields.io/badge/ADRs-8-informational)](docs/decisions)
 
 [Product demo](#product-demo) · [What works](#what-works-today) · [Architecture](#architecture) ·
 [Lifecycle](#delivery-lifecycle) · [Security](#security-model) · [Quick start](#quick-start) ·

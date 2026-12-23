@@ -58,7 +58,6 @@ approval records, audit log, deployment targets.
 - Dev authentication mode seeds known tokens; it refuses to start when `APP_ENV=production`.
 - Heuristic injection detection is a signal, not a guarantee; the real control is that
   documents cannot change policy, tools or permissions.
-- GitHub Actions deployment adapter is not exercised in this environment.
 - Built-in code rules are line patterns, not data-flow analysis; add a SARIF analyser (Semgrep, CodeQL) for depth.
-- Contradiction detection is heuristic (0.5 recall on the evaluation set): different nouns for
-  the same subject are not linked.
+- Contradiction detection is heuristic: recall is 1.0 on the 20 labelled cases, but unusual
+  synonyms for the same subject can still be missed.

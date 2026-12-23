@@ -1,0 +1,14 @@
+# Keep local state, secrets and build output out of image build contexts.
+.git
+.venv
+var
+**/node_modules
+**/dist
+**/__pycache__
+**/*.egg-info
+**/.env
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+apps/web/playwright-report
+apps/web/test-results

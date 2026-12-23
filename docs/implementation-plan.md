@@ -86,7 +86,7 @@ One pull request per milestone; each row is updated when its PR lands.
 
 | Milestone | Status |
 |---|---|
-| Proprietary licence, third-party notices, licence policy in CI | PR #11 |
+| Third-party notices and licence policy in CI (the original proprietary licence was replaced by Apache-2.0) | PR #11, PR #29 |
 | Real model integration: named endpoints, privacy policy, structured-output fallback, whole-file coding edits, QA acceptance-test generation, `models check`, model-backed evals | PR #12 |
 | Language-agnostic test runner: pytest, Go, node:test run in CI; Jest, Vitest, Maven, Gradle, .NET parsers; per-repository test config; language-aware patch policy; Go sample delivered end to end | PR #13 |
 | Remote Git repositories: mirrors, GitHub/GitLab/Bitbucket/Azure DevOps connections (GitHub App tokens), branch publishing, pull requests with evidence, waiting for external CI | PR #14 |
@@ -96,7 +96,7 @@ One pull request per milestone; each row is updated when its PR lands.
 | Repository security scanning | PR #18: security gate stage, offline OSV mirror, SARIF analysers in the sandbox, risk acceptance; measured by the `security_scanning` evaluation |
 | Work-tool integrations and PDF ingestion | PR #19: Jira (Cloud and Data Center) and Azure Boards backlog export, Confluence import, PDF ingestion with page locators, Slack and Teams notifications; tested against fake services over HTTP |
 | Deployment connectors and release request-changes loop | PR #20: GitHub Actions, Jenkins, Azure Pipelines, Argo CD; followed, verified, rolled back; request changes returns to the Developer agent |
-| Licence keys, usage metering, contradiction detection | PR #21: offline Ed25519 licences (seats, expiry and grace, project limit), monthly usage report, contradiction recall 0.5 → 1.0 |
+| Usage metering, contradiction detection | PR #21: monthly usage report (its licence keys were removed when the project became open source), contradiction recall 0.5 → 1.0 |
 | Validation report and documentation | PR #22 |
 
 ### What code cannot close
