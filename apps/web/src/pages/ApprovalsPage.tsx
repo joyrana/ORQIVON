@@ -14,6 +14,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, unwrap } from "../api/client";
+import { useI18n } from "../i18n";
+import type { MessageKey } from "../locales/en";
 import { useApprovals, type Approval } from "../api/hooks";
 import { EmptyState, ErrorNotice, Loading, PageHeader, StatusBadge } from "../components/common";
 
@@ -34,36 +36,34 @@ const useStyles = makeStyles({
   muted: { color: tokens.colorNeutralForeground3 },
 });
 
-const GATE: Record<string, { title: string; link: string }> = {
-  architecture: { title: "Architecture proposal", link: "../architecture" },
-  implementation_scope: { title: "Implementation scope", link: "../architecture" },
-  release_staging: { title: "Release to staging", link: "../releases" },
-  release_production: { title: "Release to production", link: "../releases" },
+const GATE: Record<string, { title: MessageKey; link: string }> = {
+  architecture: { title: "gate.architecture", link: "../architecture" },
+  implementation_scope: { title: "gate.implementation_scope", link: "../architecture" },
+  release_staging: { title: "gate.release_staging", link: "../releases" },
+  release_production: { title: "gate.release_production", link: "../releases" },
 };
 
 export function ApprovalsPage() {
   const s = useStyles();
+  const { t } = useI18n();
   const { projectId = "" } = useParams();
   const [tab, setTab] = useState<"pending" | "all">("pending");
   const approvals = useApprovals(projectId, tab);
   return (
     <>
-      <PageHeader
-        title="Approvals"
-        description="Agents cannot approve their own work. Each decision is bound to the exact version you review; if the artifact changes, the request becomes stale."
-      />
+      <PageHeader title={t("approvals.title")} description={t("approvals.description")} />
       <TabList
         selectedValue={tab}
         onTabSelect={(_, d) => setTab(d.value as "pending" | "all")}
         style={{ marginBottom: 12 }}
       >
-        <Tab value="pending">Waiting for a decision</Tab>
-        <Tab value="all">History</Tab>
+        <Tab value="pending">{t("approvals.pending")}</Tab>
+        <Tab value="all">{t("approvals.history")}</Tab>
       </TabList>
       {approvals.isLoading && <Loading />}
       {approvals.error && <ErrorNotice error={approvals.error} />}
       {approvals.data?.length === 0 && (
-        <EmptyState title={tab === "pending" ? "Nothing is waiting for you" : "No approvals yet"} />
+        <EmptyState title={tab === "pending" ? t("approvals.nothing") : t("approvals.none")} />
       )}
       <div className={s.list}>
         {approvals.data?.map((a) => (
@@ -76,6 +76,7 @@ export function ApprovalsPage() {
 
 function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
   const s = useStyles();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [comment, setComment] = useState("");
   const decide = useMutation({
@@ -89,7 +90,8 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
     // Also after an error: the request may have gone stale, or the second factor may have expired.
     onSettled: () => void qc.invalidateQueries({ queryKey: ["project", projectId] }),
   });
-  const gate = GATE[a.gate] ?? { title: a.gate, link: "." };
+  const known = GATE[a.gate];
+  const gate = { title: known ? t(known.title) : a.gate, link: known?.link ?? "." };
   const d = a.decision as {
     decision: string;
     comment: string;
@@ -113,10 +115,10 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
       </div>
       <Text>{a.requested_action}</Text>
       <Text className={s.muted}>
-        Decided by: {a.required_roles.map((r) => r.replace(/_/g, " ")).join(" or ")}
+        {t("approvals.decidedBy", { roles: a.required_roles.map((r) => r.replace(/_/g, " ")).join(" or ") })}
         {a.required_approvals > 1 &&
-          ` · ${a.approvals_given} of ${a.required_approvals} approvals, from different people`}{" "}
-        · <Link to={gate.link}>Review the artifact</Link>
+          ` · ${t("approvals.progress", { given: a.approvals_given, needed: a.required_approvals })}`}{" "}
+        · <Link to={gate.link}>{t("approvals.review")}</Link>
       </Text>
       {d && (
         <Text>
@@ -127,7 +129,7 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
       {a.status === "pending" &&
         (a.can_decide ? (
           <>
-            <Field label="Comment" hint="Required when rejecting or requesting changes">
+            <Field label={t("approvals.comment")} hint={t("approvals.commentHint")}>
               <Textarea value={comment} onChange={(_, v) => setComment(v.value)} resize="vertical" />
             </Field>
             <div className={s.row}>
@@ -137,7 +139,7 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
                   disabled={decide.isPending}
                   onClick={() => decide.mutate("approved")}
                 >
-                  Approve v{a.artifact_version}
+                  {t("approvals.approve", { version: a.artifact_version })}
                 </Button>
               )}
               {a.gate === "architecture" && (
@@ -145,21 +147,21 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
                   disabled={decide.isPending || !comment.trim()}
                   onClick={() => decide.mutate("changes_requested")}
                 >
-                  Request changes
+                  {t("approvals.changes")}
                 </Button>
               )}
               <Button
                 disabled={decide.isPending || !comment.trim()}
                 onClick={() => decide.mutate("rejected")}
               >
-                Reject
+                {t("approvals.reject")}
               </Button>
             </div>
             {a.mfa_required && <StepUp />}
             {decide.error && <ErrorNotice error={decide.error} />}
           </>
         ) : (
-          <Text className={s.muted}>You can’t decide this: {a.cannot_decide_reason}.</Text>
+          <Text className={s.muted}>{t("approvals.cannot", { reason: a.cannot_decide_reason ?? "" })}</Text>
         ))}
     </article>
   );

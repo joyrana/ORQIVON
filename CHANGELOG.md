@@ -16,6 +16,11 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Custom roles, and approval gates that need several people (`POLICY_FILE`).
 - An Administration page and `/api/v1/admin` endpoints for people, API tokens and the audit trail.
 - Project owners can remove members in the project settings.
+- Traceability page: where an artifact comes from, what it affects, and gaps in coverage.
+- Choose domain packs in the project settings.
+- Accessibility checks (WCAG 2.1 A and AA rules) on every page in CI, with a statement of what is not yet
+  verified.
+- Translatable interface, with a first Hindi draft of the main screens.
 - Hourly hash-chained seals over the audit trail, and `agentic-sdlc audit-verify` to check them.
 
 ### Changed

@@ -11,10 +11,10 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 ## Next: ready to scale
 - Repository copies without a shared volume
 - Load tests, published capacity figures and service-level targets
-- Traceability view and domain packs in the web app
 
 ## Later
-- Accessibility checks against WCAG 2.1 AA, and translations
+- Accessibility tested by people who use assistive technology, and an independent audit
+- The remaining screens in the translation catalogue
 
 ## Help wanted
 Domain packs, SARIF analysers, language toolchains and documentation are good places to start. See

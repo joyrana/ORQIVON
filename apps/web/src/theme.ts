@@ -31,6 +31,11 @@ export const brand: BrandVariants = {
 export const lightTheme: Theme = createLightTheme(brand);
 export const darkTheme: Theme = {
   ...createDarkTheme(brand),
-  colorBrandForeground1: brand[120],
+  colorBrandForeground1: brand[130],
   colorBrandForeground2: brand[130],
+  // The default link shade is below 4.5:1 on dark surfaces, also on hovered rows.
+  colorBrandForegroundLink: brand[130],
+  colorBrandForegroundLinkHover: brand[140],
+  colorBrandForegroundLinkPressed: brand[120],
+  colorBrandForegroundLinkSelected: brand[130],
 };

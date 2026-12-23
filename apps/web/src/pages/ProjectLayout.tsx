@@ -14,6 +14,7 @@ import { api, unwrap } from "../api/client";
 import { useProjectEvents } from "../api/events";
 import { DeliveryRail } from "../components/DeliveryRail";
 import { ErrorNotice, Loading, SampleBadge } from "../components/common";
+import { useI18n } from "../i18n";
 import { PROJECT_NAV } from "../routes";
 
 const useStyles = makeStyles({
@@ -82,6 +83,7 @@ const useStyles = makeStyles({
 
 export function ProjectLayout() {
   const s = useStyles();
+  const { t } = useI18n();
   const { projectId } = useParams();
   const summary = useQuery({
     queryKey: ["project", projectId, "summary"],
@@ -104,7 +106,7 @@ export function ProjectLayout() {
 
   return (
     <div className={s.frame}>
-      <nav className={s.nav} aria-label="Project">
+      <nav className={s.nav} aria-label={t("nav.project")}>
         {PROJECT_NAV.map((item) => (
           <NavLink
             key={item.path}
@@ -112,7 +114,7 @@ export function ProjectLayout() {
             end={item.path === ""}
             className={({ isActive }) => mergeClasses(s.link, isActive && s.active)}
           >
-            <span>{item.label}</span>
+            <span>{t(item.label)}</span>
             {item.path === "approvals" && pending_approvals > 0 && (
               <Badge size="small" color="warning">
                 {pending_approvals}
@@ -153,7 +155,7 @@ export function ProjectLayout() {
             status={active_run?.status as string | undefined}
           />
         </div>
-        <main id="main" className={s.content}>
+        <main id="main" tabIndex={-1} className={s.content}>
           <Outlet context={summary.data} />
         </main>
       </div>

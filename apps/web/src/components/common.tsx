@@ -10,7 +10,7 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 
 const useStyles = makeStyles({
@@ -47,6 +47,12 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   const s = useStyles();
+  useEffect(() => {
+    document.title = `${title} · ORQIVON`;
+    return () => {
+      document.title = "ORQIVON";
+    };
+  }, [title]);
   return (
     <div className={s.header}>
       <div className={s.titleBlock}>

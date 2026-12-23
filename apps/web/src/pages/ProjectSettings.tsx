@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  Checkbox,
   Dropdown,
   Field,
   Input,
@@ -158,6 +159,53 @@ function LimitsForm({ projectId }: { projectId: string }) {
           </Button>
         )}
       </form>
+      {save.error && <ErrorNotice error={save.error} />}
+    </section>
+  );
+}
+
+/** Reference knowledge the Business Analyst agent reads alongside the project's documents. */
+function DomainPacks({ projectId }: { projectId: string }) {
+  const s = useStyles();
+  const qc = useQueryClient();
+  const { project } = useOutletContext<Schemas["ProjectSummary"]>();
+  const { can } = useAuth();
+  const canEdit = can(projectId, "project.update");
+  const packs = useQuery({
+    queryKey: ["domain-packs"],
+    queryFn: () => unwrap(api.GET("/api/v1/knowledge/domains")),
+  });
+  const save = useMutation({
+    mutationFn: (domains: string[]) =>
+      unwrap(
+        api.PATCH("/api/v1/projects/{project_id}", {
+          params: { path: { project_id: projectId } },
+          body: { expected_version: project.version, domains },
+        }),
+      ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["project", projectId] }),
+  });
+  return (
+    <section className={s.section} aria-labelledby="domains-h">
+      <Text as="h2" id="domains-h" size={400} weight="semibold">
+        Domain knowledge
+      </Text>
+      <Text>
+        Reference packs give the Business Analyst agent the vocabulary, checklists and dated rules of a field.
+      </Text>
+      {packs.error && <ErrorNotice error={packs.error} />}
+      {packs.data?.length === 0 && <Text>No domain packs are installed on this server.</Text>}
+      {packs.data?.map((p) => (
+        <Checkbox
+          key={p.id}
+          checked={project.domains.includes(p.id)}
+          disabled={!canEdit || save.isPending}
+          label={`${p.title}: ${p.concepts} concepts and ${p.facts} rules, checked ${p.as_of}. ${p.description}`}
+          onChange={(_, d) =>
+            save.mutate(d.checked ? [...project.domains, p.id] : project.domains.filter((x) => x !== p.id))
+          }
+        />
+      ))}
       {save.error && <ErrorNotice error={save.error} />}
     </section>
   );
@@ -604,6 +652,7 @@ export function ProjectSettings() {
         {addRemote.error && <ErrorNotice error={addRemote.error} />}
         {syncRepo.error && <ErrorNotice error={syncRepo.error} />}
       </section>
+      <DomainPacks projectId={projectId} />
       <LimitsForm projectId={projectId} />
       <SecurityForm projectId={projectId} />
       <IntegrationsForm projectId={projectId} />

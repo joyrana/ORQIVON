@@ -30,6 +30,9 @@ const ProjectSettings = lazy(() =>
   import("./pages/ProjectSettings").then((m) => ({ default: m.ProjectSettings })),
 );
 
+const TraceabilityPage = lazy(() =>
+  import("./pages/TraceabilityPage").then((m) => ({ default: m.TraceabilityPage })),
+);
 const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })));
 const TokensPage = lazy(() => import("./pages/TokensPage").then((m) => ({ default: m.TokensPage })));
 
@@ -58,6 +61,7 @@ const router = createBrowserRouter([
           { path: "implementation", element: page(<ImplementationPage />) },
           { path: "quality", element: page(<QualityPage />) },
           { path: "releases", element: page(<ReleasesPage />) },
+          { path: "traceability", element: page(<TraceabilityPage />) },
           { path: "settings", element: page(<ProjectSettings />) },
         ],
       },

@@ -2237,6 +2237,17 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** ArtifactRef */
+        ArtifactRef: {
+            /** Iri */
+            iri: string;
+            /** Key */
+            key: string | null;
+            /** Title */
+            title: string | null;
+            /** Status */
+            status: string | null;
+        };
         /** AskIn */
         AskIn: {
             /** Question */
@@ -2629,6 +2640,25 @@ export interface components {
             /** Domain */
             domain?: string | null;
         };
+        /** DomainPack */
+        DomainPack: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: string;
+            /** As Of */
+            as_of: string;
+            /** Concepts */
+            concepts: number;
+            /** Facts */
+            facts: number;
+        } & {
+            [key: string]: unknown;
+        };
         /** EventOut */
         EventOut: {
             /**
@@ -2665,6 +2695,25 @@ export interface components {
             /** Payload */
             payload: {
                 [key: string]: unknown;
+            };
+        };
+        /** GapReport */
+        GapReport: {
+            /** Requirements Without Work */
+            requirements_without_work: components["schemas"]["ArtifactRef"][];
+            /** Criteria Without Work */
+            criteria_without_work: components["schemas"]["ArtifactRef"][];
+            /** Criteria Not Verified */
+            criteria_not_verified: components["schemas"]["ArtifactRef"][];
+            /** Work Without Requirement */
+            work_without_requirement: components["schemas"]["ArtifactRef"][];
+            /** Open Questions */
+            open_questions: components["schemas"]["ArtifactRef"][];
+            /** Open Defects */
+            open_defects: components["schemas"]["ArtifactRef"][];
+            /** Summary */
+            summary: {
+                [key: string]: number;
             };
         };
         /** GateOut */
@@ -3602,6 +3651,52 @@ export interface components {
             expires_at: string | null;
             /** Last Used At */
             last_used_at: string | null;
+        };
+        /** TraceNode */
+        TraceNode: {
+            /** Iri */
+            iri: string;
+            /** Key */
+            key: string | null;
+            /** Title */
+            title: string | null;
+            /** Status */
+            status: string | null;
+            /** Type */
+            type: string;
+            /** Id */
+            id: string | null;
+            /** Depth */
+            depth: number;
+            /**
+             * Via
+             * @description Relations from the start artifact to this one
+             */
+            via: string[];
+            /**
+             * Parent
+             * @description IRI of the artifact this one was reached from
+             */
+            parent: string | null;
+        };
+        /** TraceResult */
+        TraceResult: {
+            start: components["schemas"]["TraceNode"];
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "upstream" | "downstream";
+            /** Count */
+            count: number;
+            /** By Type */
+            by_type: {
+                [key: string]: number;
+            };
+            /** Truncated */
+            truncated: boolean;
+            /** Results */
+            results: components["schemas"]["TraceNode"][];
         };
         /** UploadOut */
         UploadOut: {
@@ -7152,9 +7247,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TraceResult"];
                 };
             };
             /** @description Validation Error */
@@ -7191,9 +7284,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TraceResult"];
                 };
             };
             /** @description Validation Error */
@@ -7226,9 +7317,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["GapReport"];
                 };
             };
             /** @description Validation Error */
@@ -7366,9 +7455,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["DomainPack"][];
                 };
             };
             /** @description Validation Error */

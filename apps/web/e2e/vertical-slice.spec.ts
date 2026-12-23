@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
+import { expectAccessible } from "./axe";
 
 /**
  * The first vertical slice through the browser, one signed-in person per role. Everything runs for
@@ -132,4 +133,31 @@ test("BRD to approved staging release, driven through the UI", async ({ browser 
   await expect(qa.getByRole("button", { name: "Accept risk…" })).toHaveCount(0);
   await qa.goto(`${base}/implementation`);
   await expect(qa.getByText("Scripted fixture").first()).toBeVisible();
+
+  // Every page of a finished project meets WCAG 2.1 AA as far as axe can tell, in both themes.
+  for (const scheme of ["light", "dark"] as const) {
+    await owner.emulateMedia({ colorScheme: scheme });
+    for (const page of [
+      "",
+      "/sources",
+      "/requirements",
+      "/backlog",
+      "/activity",
+      "/architecture",
+      "/approvals",
+      "/implementation",
+      "/quality",
+      "/releases",
+      "/traceability?ref=FR-001",
+      "/settings",
+    ]) {
+      await owner.goto(`${base}${page}`);
+      await expect(owner.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      await expectAccessible(owner, `${page || "/overview"} (${scheme})`);
+    }
+  }
+  await expect(owner.getByRole("heading", { name: "Domain knowledge" })).toBeVisible();
+  await owner.goto(`${base}/traceability?ref=FR-001`);
+  await expect(owner.getByRole("img", { name: /Links around FR-001/ })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: /^Affects \([1-9]/ })).toBeVisible();
 });

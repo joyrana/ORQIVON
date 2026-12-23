@@ -200,7 +200,7 @@ def build(db: Session, project_id: uuid.UUID) -> ProjectGraph:
         b.data(iri, "updatedAt", r.updated_at)
         provenance(iri, r)
     for c in db.scalars(select(AcceptanceCriterion).where(AcceptanceCriterion.project_id == project_id)):
-        iri = b.node("criterion", c.id, key=c.key, status=c.status)
+        iri = b.node("criterion", c.id, key=c.key, title=c.text[:200], status=c.status)
         b.data(iri, "statement", c.text)
         b.data(iri, "version", c.version)
         req = node_iri("requirement", c.requirement_id)
@@ -214,7 +214,7 @@ def build(db: Session, project_id: uuid.UUID) -> ProjectGraph:
         b.link(iri, "constrains", _ref("requirement", rule.requirement_id))
         provenance(iri, rule)
     for q in db.scalars(select(OpenQuestion).where(OpenQuestion.project_id == project_id)):
-        iri = b.node("question", q.id, status=q.status)
+        iri = b.node("question", q.id, title=q.question[:200], status=q.status)
         b.data(iri, "statement", q.question)
         b.data(iri, "kind", q.kind)
         b.link(iri, "raisedAgainst", _ref("requirement", q.requirement_id))
