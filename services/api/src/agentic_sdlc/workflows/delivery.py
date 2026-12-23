@@ -39,6 +39,7 @@ from agentic_sdlc.core.errors import BudgetExceeded, Conflict, DomainError, NotF
 from agentic_sdlc.core.logging import log
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.events import service as events
+from agentic_sdlc.models.spend import monthly_guard
 from agentic_sdlc.orm import (
     BacklogDependency,
     BacklogItem,
@@ -233,6 +234,7 @@ def _budget(db: Session, run: WorkflowRun) -> BudgetTracker:
             max_wall_clock_s=limits.get("max_wall_clock_s", 3600),
         ),
         counters=counters,
+        monthly=monthly_guard(run.project_id),
     )
 
 

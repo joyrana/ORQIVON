@@ -198,6 +198,8 @@ class Settings(BaseSettings):
     max_model_calls: int = 200
     max_tokens: int = 2_000_000
     max_cost_usd: float = 25.0
+    # Across the whole workspace per calendar month (UTC); unset: no limit. Projects can set their own.
+    max_cost_usd_per_month: float | None = Field(default=None, ge=0)
     max_wall_clock_s: int = 3600
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])

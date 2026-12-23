@@ -116,6 +116,19 @@ for the endpoint. Output wrapped in a single Markdown code fence is accepted. Ei
 result is validated against the skill's schema and postconditions, and invalid output is retried
 within the skill's bounded retry budget.
 
+## Spending limits
+
+| Limit | Where | Default |
+|---|---|---|
+| Per run | Project settings, or `MAX_COST_USD` | USD 25 |
+| Per project and month | Project settings | None |
+| Whole workspace, per month | `MAX_COST_USD_PER_MONTH` | None |
+
+Months are calendar months in UTC. A limit is checked before each model call, using the prices in your
+model registry, so a missing price counts as free. When one is reached, the run stops and escalates to a
+person; models that cost nothing keep working. Calls already in flight can pass a monthly limit by about one
+call per worker. The example alerts warn at 80% of the workspace budget.
+
 ## 6. Licensing
 
 `license_verified` stays `false` until someone has read the model card and licence for the exact
