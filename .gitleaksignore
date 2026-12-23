@@ -1,5 +1,11 @@
 # Made-up keys in the eval sets that test secret redaction and patch policy. Listed one by one
 # (commit:file:rule:line), so a real secret in the same files is still reported.
+040569d5d723775431fbac7775839603f5e69b55:evals/redaction/cases.json:generic-api-key:14
+040569d5d723775431fbac7775839603f5e69b55:evals/redaction/cases.json:aws-access-token:23
+040569d5d723775431fbac7775839603f5e69b55:evals/redaction/cases.json:aws-access-token:24
+040569d5d723775431fbac7775839603f5e69b55:evals/patch_policy/cases.json:generic-api-key:90
+040569d5d723775431fbac7775839603f5e69b55:evals/patch_policy/cases.json:aws-access-token:99
+# The same commit before the history was rewritten on 2026-12-23; older branches still contain it.
 3d7650848edaf341e12d7a537fb3ed4a2e310094:evals/redaction/cases.json:generic-api-key:14
 3d7650848edaf341e12d7a537fb3ed4a2e310094:evals/redaction/cases.json:aws-access-token:23
 3d7650848edaf341e12d7a537fb3ed4a2e310094:evals/redaction/cases.json:aws-access-token:24
