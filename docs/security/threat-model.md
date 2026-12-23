@@ -53,6 +53,7 @@ approval records, audit log, deployment targets.
 | T31 | Data kept longer than allowed, or destroyed by mistake or malice | Retention settings applied daily; project deletion needs the owner or an administrator, the typed key and a grace period in which it can be cancelled; the audit trail survives; people can be exported and pseudonymised | Verified by tests (`test_data_lifecycle.py`); free text that names a person, backups and external systems are outside erasure (residual) |
 | T32 | A leaked API token | Read or write scope, optional single project, enforced expiry, last use shown, revocable; no token can approve, manage members, accept risks, delete projects or mint tokens | Verified by tests (`test_token_scopes_mfa.py`) |
 | T33 | An approver's stolen or unattended session | `APPROVAL_MFA_GATES` requires a second factor within a set time, proven by signed ID-token claims (`amr`/`acr` and `auth_time`); missing proof refuses | Verified by tests; off by default, and it depends on the identity provider's claims (residual) |
+| T34 | Someone reads or alters files in storage directly | Optional envelope encryption (AES-256-GCM, master key in Vault or KMS), bound to the file's key so files cannot be swapped; every read checks the content hash, encrypted or not | Verified by tests (`test_storage.py`); off by default, and the database holds extracted text (residual) |
 
 ## Residual risks (honest list)
 

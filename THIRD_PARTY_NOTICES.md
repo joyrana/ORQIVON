@@ -8,7 +8,7 @@ component's licence is not on the allow-list in that script.
 Components with an obligation column are weak-copyleft. They are used unmodified, and
 their source is available at the linked upstream location.
 
-## Python runtime dependencies (75)
+## Python runtime dependencies (84)
 
 | Component | Version | Licence | Obligation |
 |---|---|---|---|
@@ -18,9 +18,13 @@ their source is available at the linked upstream location.
 | [anthropic](https://github.com/anthropics/anthropic-sdk-python) | 2.25.0 | Apache-2.0 |  |
 | [anyio](https://anyio.readthedocs.io/en/latest/) | 4.16.0 | MIT |  |
 | [attrs](https://www.attrs.org/) | 26.1.0 | MIT |  |
+| [boto3](https://github.com/boto/boto3) | 1.45.7 | Apache-2.0 |  |
+| [botocore](https://github.com/boto/botocore) | 1.45.7 | Apache-2.0 |  |
 | [certifi](https://github.com/certifi/python-certifi) | 2026.11.20 | MPL-2.0 | Unmodified; MPL-covered files available from upstream URL. |
+| [cffi](https://cffi.readthedocs.io/) | 2.1.1 | MIT-0 |  |
 | [charset-normalizer](https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md) | 3.5.3 | MIT |  |
 | [click](https://github.com/pallets/click/) | 8.5.1 | BSD-3-Clause |  |
+| [cryptography](https://github.com/pyca/cryptography/) | 51.0.1 | Apache-2.0 OR BSD-3-Clause |  |
 | [distro](https://github.com/python-distro/distro) | 1.9.0 | Apache-2.0 |  |
 | [docstring_parser](https://github.com/rr-/docstring_parser) | 0.18.0 | MIT |  |
 | [fastapi](https://github.com/fastapi/fastapi) | 0.168.4 | MIT |  |
@@ -32,6 +36,7 @@ their source is available at the linked upstream location.
 | [httpx2](https://github.com/pydantic/httpx2) | 2.18.1 | BSD-3-Clause |  |
 | [idna](https://github.com/kjd/idna) | 3.22 | BSD-3-Clause |  |
 | [jiter](https://github.com/pydantic/jiter) | 0.21.0 | MIT |  |
+| [jmespath](https://github.com/jmespath/jmespath.py) | 1.1.0 | MIT |  |
 | [jsonpatch](https://github.com/stefankoegl/python-json-patch) | 1.49 | BSD-3-Clause |  |
 | [jsonpointer](https://github.com/stefankoegl/python-json-pointer) | 3.12 | BSD-3-Clause |  |
 | [jsonschema](https://github.com/python-jsonschema/jsonschema) | 4.26.0 | MIT |  |
@@ -61,11 +66,13 @@ their source is available at the linked upstream location.
 | [protobuf](https://developers.google.com/protocol-buffers/) | 7.37.1 | BSD-3-Clause |  |
 | [psycopg](https://psycopg.org/) | 3.3.10 | LGPL-3.0-only | Dynamically imported, unmodified; users may replace it. Source: upstream URL. |
 | [psycopg-pool](https://psycopg.org/) | 3.3.4 | LGPL-3.0-only | Dynamically imported, unmodified; users may replace it. Source: upstream URL. |
+| [pycparser](https://github.com/eliben/pycparser) | 3.12 | BSD-3-Clause |  |
 | [pydantic](https://github.com/pydantic/pydantic) | 2.14.4 | MIT |  |
 | [pydantic-settings](https://github.com/pydantic/pydantic-settings) | 2.16.4 | MIT |  |
 | [pydantic_core](https://github.com/pydantic/pydantic/tree/main/pydantic-core) | 2.50.5 | MIT |  |
 | [PyJWT](https://github.com/jpadilla/pyjwt) | 2.15.1 | MIT |  |
 | [pypdf](https://github.com/py-pdf/pypdf) | 7.4.2 | BSD-3-Clause |  |
+| [python-dateutil](https://github.com/dateutil/dateutil) | 4.0.0 | BSD-3-Clause |  |
 | [python-docx](https://github.com/python-openxml/python-docx) | 1.2.0 | MIT |  |
 | [python-dotenv](https://github.com/theskumar/python-dotenv) | 1.2.4 | BSD-3-Clause |  |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.37 | Apache-2.0 |  |
@@ -74,6 +81,7 @@ their source is available at the linked upstream location.
 | [requests](https://github.com/psf/requests) | 2.34.2 | Apache-2.0 |  |
 | [requests-toolbelt](https://github.com/requests/toolbelt) | 1.0.0 | Apache-2.0 |  |
 | [rpds-py](https://github.com/crate-py/rpds) | 2026.9.1 | MIT |  |
+| [s3transfer](https://github.com/boto/s3transfer) | 0.19.5 | Apache-2.0 |  |
 | [sniffio](https://github.com/python-trio/sniffio) | 1.3.1 | Apache-2.0 OR MIT |  |
 | [SQLAlchemy](https://www.sqlalchemy.org) | 2.1.10 | MIT |  |
 | [starlette](https://github.com/Kludex/starlette) | 1.11.2 | BSD-3-Clause |  |
@@ -81,6 +89,7 @@ their source is available at the linked upstream location.
 | [truststore](https://github.com/sethmlarson/truststore) | 0.10.5 | MIT |  |
 | [typing-inspection](https://github.com/pydantic/typing-inspection) | 0.4.5 | MIT |  |
 | [typing_extensions](https://github.com/python/typing_extensions) | 4.16.0 | PSF-2.0 |  |
+| [tzdata](https://github.com/python/tzdata) | 2026.6 | Apache-2.0 |  |
 | [urllib3](https://github.com/urllib3/urllib3/blob/main/CHANGES.rst) | 2.8.1 | MIT |  |
 | [uuid_utils](https://github.com/aminalaee/uuid-utils) | 1.3.0 | BSD-3-Clause |  |
 | [uvicorn](https://github.com/Kludex/uvicorn) | 0.58.0 | BSD-3-Clause |  |

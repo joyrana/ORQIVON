@@ -9,8 +9,7 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 - Independent penetration test
 
 ## Next: ready to scale
-- S3-compatible object storage, so no shared volume is needed
-- Encryption of stored files with keys in your KMS
+- Repository copies without a shared volume
 - Administration pages: users, roles, tokens and the workspace audit trail
 - Load tests, published capacity figures and service-level targets
 - Traceability view and domain packs in the web app

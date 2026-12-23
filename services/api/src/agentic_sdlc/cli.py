@@ -45,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
     ct.add_argument("user", help="email or user id")
     ct.add_argument("--scope", choices=("read", "write", "full"), default="read")
     ct.add_argument("--hours", type=int, default=8, help="lifetime (default: 8)")
+    st = sub.add_parser("storage", help="move or re-encrypt stored files")
+    st.add_argument(
+        "action",
+        choices=("import-local", "reencrypt"),
+        help="copy files from the data directory to S3, or apply the current encryption key to all files",
+    )
     adv = sub.add_parser("advisories", help="mirror OSV advisories for offline dependency scanning")
     asub = adv.add_subparsers(dest="advisories_cmd", required=True)
     syn = asub.add_parser("sync", help="download and swap in the advisory exports")
@@ -71,6 +77,19 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd in {"maintenance", "export-user", "erase-user", "audit-export"}:
         return _lifecycle(args)
+
+    if args.cmd == "storage":
+        from agentic_sdlc.core import storage
+
+        try:
+            result = (
+                storage.import_local() if args.action == "import-local" else storage.get_storage().reencrypt()
+            )
+        except RuntimeError as err:  # StorageError, EncryptionError
+            print(f"error: {err}", file=sys.stderr)
+            return 1
+        print(json.dumps(result))
+        return 0
 
     if args.cmd == "create-token":
         return _create_token(args)

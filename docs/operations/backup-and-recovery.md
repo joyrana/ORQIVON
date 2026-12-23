@@ -31,6 +31,10 @@ on that storage; the archive holds everything, including the audit log.
 For a smaller RPO, also use your database's point-in-time recovery and snapshot the `/data`
 volume on the same schedule.
 
+Files kept in S3 are not in the archive; protect the bucket itself
+([storage](storage.md)). If files are encrypted, a backup is useless without the master key: keep that
+elsewhere.
+
 ## Restoring
 
 A backup contains projects and people deleted after it was taken. Repeat those deletions after

@@ -57,8 +57,9 @@ terms before you set `MODEL_PRIVACY_POLICY=any`.
 
 - **In transit:** HTTPS is required for the public URLs in production. TLS to PostgreSQL is set in
   `DATABASE_URL` (`sslmode=verify-full`).
-- **At rest:** ORQIVON does not encrypt files or database columns itself. Use encrypted volumes and
-  database storage.
+- **At rest:** ORQIVON can encrypt uploads and release artifacts with keys in your KMS
+  ([storage](../operations/storage.md)); it is off by default. It does not encrypt database columns or
+  repository copies: use encrypted volumes and database storage.
 - **Access:** every request is checked against project membership. Administrators can read all projects.
 - **Location:** wherever you deploy it.
 

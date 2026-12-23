@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- S3-compatible storage for uploads and release artifacts (`STORAGE_BACKEND=s3`), and encryption of stored
+  files with keys in Vault, AWS KMS or a variable (`STORAGE_ENCRYPTION`).
+
+### Changed
+- Every read of a stored file checks that its content matches its hash.
+
 ## [0.2.0] - 2026-12-23
 
 The first published release.

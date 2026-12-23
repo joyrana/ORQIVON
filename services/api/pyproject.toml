@@ -30,6 +30,8 @@ dependencies = [
   "opentelemetry-sdk>=1.40,<2",
   "opentelemetry-exporter-otlp-proto-http>=1.40,<2",
   "pyjwt[crypto]>=2.10,<3",
+  "cryptography>=44",  # encryption of stored files (core/encryption.py)
+  "boto3>=1.40,<2",    # S3-compatible storage and AWS KMS
 ]
 
 [project.optional-dependencies]
@@ -41,6 +43,7 @@ dev = [
   "ruff>=0.15",
   "mypy>=1.18",
   "types-PyYAML",
+  "moto[s3,kms]>=5",
   "kubernetes-validate>=1.33",  # make helm-check
   "debugpy>=1.8",               # ./dev.sh --debug
 ]

@@ -36,6 +36,24 @@ class Settings(BaseSettings):
     fixtures_dir: Path = REPO_ROOT / "samples"
     model_registry_path: Path = Path(__file__).resolve().parents[1] / "config" / "models.yaml"
 
+    # Where uploads and release artifacts are kept (core.storage): a directory under data_dir, or an
+    # S3-compatible bucket. AWS credentials come from the standard chain, not from settings.
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_s3_bucket: str | None = None
+    storage_s3_prefix: str = "orqivon"
+    storage_s3_region: str | None = None
+    storage_s3_endpoint_url: str | None = None  # MinIO, Ceph, R2...; unset: AWS
+    storage_s3_http_hosts: list[str] = Field(default_factory=list)  # may be reached without TLS
+    storage_s3_kms_key_id: str | None = None  # server-side encryption by S3 itself
+    # Encrypt objects before they are stored (core.encryption).
+    storage_encryption: Literal["none", "local", "vault", "aws_kms"] = "none"
+    storage_encryption_keys: str | None = Field(default=None, repr=False)  # <id>:<base64>[,...]
+    storage_vault_url: str | None = None
+    storage_vault_mount: str = "transit"
+    storage_vault_key: str = "orqivon"
+    storage_vault_token_env: str = "VAULT_TOKEN"  # noqa: S105 - a variable name
+    storage_kms_key_id: str | None = None
+
     # Authentication
     auth_mode: Literal["token"] = "token"
     dev_seed_users: bool = True
@@ -219,9 +237,19 @@ class Settings(BaseSettings):
             ):
                 if getattr(self, name):
                     raise ValueError(f"{name} must be empty when APP_ENV=production")
-        if self.knowledge_backend == "trustgraph":
-            from urllib.parse import urlparse
+        from urllib.parse import urlparse
 
+        if self.storage_backend == "s3" and not self.storage_s3_bucket:
+            raise ValueError("storage_s3_bucket is required when STORAGE_BACKEND=s3")
+        if self.app_env == "production":
+            for name in ("storage_s3_endpoint_url", "storage_vault_url"):
+                target = urlparse(getattr(self, name) or "https://unset")
+                if target.scheme != "https" and target.hostname not in self.storage_s3_http_hosts:
+                    raise ValueError(
+                        f"{name} must be https when APP_ENV=production, unless its host is listed in "
+                        "storage_s3_http_hosts"
+                    )
+        if self.knowledge_backend == "trustgraph":
             url = urlparse(self.knowledge_trustgraph_url)
             if url.scheme not in ("http", "https") or not url.hostname:
                 raise ValueError("knowledge_trustgraph_url must be an http(s) URL")

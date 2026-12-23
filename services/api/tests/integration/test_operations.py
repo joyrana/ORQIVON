@@ -75,6 +75,7 @@ def test_readiness_reports_schema_and_storage(
         "database": "ok",
         "schema": "ok",
         "data_dir": "ok",
+        "storage": "ok",
         "workers": 0,
     }
 

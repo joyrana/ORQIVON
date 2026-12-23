@@ -335,9 +335,10 @@ def test_daily_maintenance_is_queued_once(client: TestClient) -> None:
 
 
 def test_sweep_removes_only_old_objects_nobody_refers_to(client: TestClient, project: dict) -> None:
-    from agentic_sdlc.core.storage import LocalObjectStorage
+    from agentic_sdlc.core.storage import LocalBackend, get_storage
 
-    store = LocalObjectStorage(get_settings().objects_dir)
+    store = get_storage()
+    path = LocalBackend(get_settings().objects_dir).path
     upload_sample_brd(client, project["id"])
     with session_scope() as db:
         used = db.scalar(
@@ -362,7 +363,7 @@ def test_sweep_removes_only_old_objects_nobody_refers_to(client: TestClient, pro
     reput = store.put(reused)
     past = time.time() - 3 * 86400
     for key in (used, suite, orphan, again, reput):
-        os.utime(store._path(key), (past, past))
+        os.utime(path(key), (past, past))
     store.put(reused)  # uploaded again: must survive although nothing refers to it yet
 
     retention.sweep_objects()

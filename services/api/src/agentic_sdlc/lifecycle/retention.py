@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from agentic_sdlc.audit import service as audit
 from agentic_sdlc.core.db import session_scope, utcnow
 from agentic_sdlc.core.settings import get_settings
+from agentic_sdlc.core.storage import get_storage
 from agentic_sdlc.lifecycle.projects import FINISHED, delete_checkpoints, enqueue_purge
 from agentic_sdlc.orm import (
     AgentRun,
@@ -141,18 +142,15 @@ def referenced_objects(db: Session) -> set[str]:
 def sweep_objects() -> int:
     """Delete stored objects nothing refers to any more. `put` refreshes an object's timestamp, so one
     that was just uploaded again is never old enough to be swept."""
-    root = get_settings().objects_dir
-    if not root.is_dir():
-        return 0
+    store = get_storage()
     limit = time.time() - OBJECT_GRACE_S
-    old = [p for p in root.glob("??/*") if p.is_file() and p.stat().st_mtime < limit]
+    old = set(store.stale(limit))
     if not old:
         return 0
     with session_scope() as db:
         keep = referenced_objects(db)
-    removed = 0
-    for path in old:
-        if path.name not in keep and path.stat().st_mtime < limit:
-            path.unlink(missing_ok=True)
-            removed += 1
-    return removed
+    # Look again: something may have been uploaded once more since the first pass.
+    doomed = (old - keep) & set(store.stale(limit)) if old - keep else set()
+    for key in doomed:
+        store.delete(key)
+    return len(doomed)
