@@ -54,6 +54,10 @@ spec:
               containerPort: 8000
           env:
             {{- include "asw.env" . | nindent 12 }}
+            {{- if .Values.secretFiles.api }}
+            - name: SECRETS_DIR
+              value: /etc/agentic-sdlc/secrets
+            {{- end }}
           envFrom:
             - secretRef:
                 name: {{ required "existingSecret is required" .Values.existingSecret }}
@@ -79,8 +83,17 @@ spec:
             {{- toYaml .Values.api.resources | nindent 12 }}
           volumeMounts:
             {{- include "asw.mounts" . | nindent 12 }}
+            {{- if .Values.secretFiles.api }}
+            - name: secret-files
+              mountPath: /etc/agentic-sdlc/secrets
+              readOnly: true
+            {{- end }}
       volumes:
         {{- include "asw.volumes" . | nindent 8 }}
+        {{- with .Values.secretFiles.api }}
+        - name: secret-files
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
       {{- with .Values.api.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

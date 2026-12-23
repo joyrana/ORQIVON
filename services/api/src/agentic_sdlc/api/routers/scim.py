@@ -9,7 +9,6 @@ roles through the deployment's `group_roles` mapping.
 from __future__ import annotations
 
 import hmac
-import os
 import re
 import uuid
 from typing import Annotated, Any
@@ -22,6 +21,7 @@ from sqlalchemy.orm import Session
 from agentic_sdlc.api.deps import DB
 from agentic_sdlc.auth.directory import deactivate, new_user, sync_roles
 from agentic_sdlc.core.errors import PolicyViolation
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.orm import DirectoryGroup, User
 
@@ -53,7 +53,7 @@ def error_response(exc: ScimError) -> JSONResponse:
 
 
 def require_scim(authorization: Annotated[str | None, Header()] = None) -> None:
-    expected = os.environ.get(get_settings().scim_token_env)
+    expected = get_secret(get_settings().scim_token_env)
     if not expected:
         raise ScimError(404, "SCIM provisioning is not enabled")
     given = (authorization or "").removeprefix("Bearer ").strip()

@@ -12,7 +12,7 @@ evidence it. Confirm the mapping with yours.
 | Authors cannot approve their own architecture or scope; agents cannot approve anything | CC6.3, CC8.1 | 5.3 | Give release approval to someone outside the delivery team |
 | Approvals bound to the exact content, with optional recent MFA | CC8.1 | 8.32 | Choose the gates that need MFA |
 | Tests, security scan and your CI must pass before release | CC8.1 | 8.25, 8.28, 8.29 | Keep branch protection on in your Git host |
-| Append-only audit trail, exportable | CC7.2 | 8.15 | Send it to your SIEM and alert on it |
+| Append-only audit trail with hash-chained seals, exportable | CC7.2 | 8.15 | Send it to your SIEM and alert on it |
 | Metrics, traces, example alerts and dashboard | CC7.2 | 8.16 | Watch them, and run an incident process (CC7.4) |
 | Sandbox without network for generated code | CC6.8 | 8.22, 8.31 | Consider gVisor on shared nodes |
 | Dependency, code, secret and image scanning of ORQIVON itself | CC7.1 | 8.8 | Update promptly |

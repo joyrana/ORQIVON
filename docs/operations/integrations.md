@@ -121,6 +121,35 @@ How delivery works:
 - **Retries:** transient failures are retried.
 - **Testing:** **Send a test message** checks the webhook from the settings page.
 
+## Webhooks
+
+Your own systems can receive workflow events. The operator declares webhooks in `INTEGRATIONS_FILE`:
+
+```yaml
+webhooks:
+  - name: delivery-metrics
+    url: https://hooks.acme.internal/orqivon
+    secret_env: ORQIVON_WEBHOOK_SECRET
+    events: ["run.*", "approval.*"]   # leave out for all
+    projects: [PAY]                   # project keys; leave out for all
+```
+
+Each event is a JSON `POST` with `id`, `type`, `created_at`, `project`, `run_id` and `data`. Event data can
+include titles and reasons people typed, so only send it to systems that may see the project.
+
+**Check the signature** before trusting a request. `X-ORQIVON-Signature` is `t=<unix time>,v1=<hex>`, where
+`v1` is the HMAC-SHA256 of `<t>.<raw body>` with your secret:
+
+```python
+def genuine(secret: str, header: str, body: bytes) -> bool:
+    t, v1 = (part.split("=", 1)[1] for part in header.split(","))
+    expected = hmac.new(secret.encode(), t.encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(v1, expected) and abs(time.time() - int(t)) < 300
+```
+
+Any answer other than 2xx is retried, up to 12 times over about 40 minutes. An event can arrive twice or out
+of order: ignore an `id` you have already handled.
+
 ## Deployment targets (GitHub Actions, Jenkins, Azure Pipelines, Argo CD)
 
 By default an approved release goes to the built-in staging area, which only proves the artifact

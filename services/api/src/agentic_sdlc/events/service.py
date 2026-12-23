@@ -65,6 +65,9 @@ def emit(
     from agentic_sdlc.integrations.notify import maybe_enqueue
 
     maybe_enqueue(db, ev)
+    from agentic_sdlc.integrations import webhooks
+
+    webhooks.maybe_enqueue(db, ev)
     from agentic_sdlc.knowledge import service as knowledge
 
     knowledge.maybe_enqueue(db, ev)

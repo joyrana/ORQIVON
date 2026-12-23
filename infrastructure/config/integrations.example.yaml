@@ -69,3 +69,10 @@ deploy_targets:
     application: payments-prod
     health_url: https://payments.acme.com/healthz
     deploy_timeout_s: 1800
+
+# Signed event webhooks (docs/operations/integrations.md#webhooks).
+# webhooks:
+#   - name: delivery-metrics
+#     url: https://hooks.acme.internal/orqivon
+#     secret_env: ORQIVON_WEBHOOK_SECRET
+#     events: ["run.*", "approval.*"]

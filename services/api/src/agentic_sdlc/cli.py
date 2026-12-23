@@ -41,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     eu.add_argument("--yes", action="store_true", help="confirm: this cannot be undone")
     ax = sub.add_parser("audit-export", help="print the audit trail as JSON Lines")
     ax.add_argument("--after", type=int, default=0, help="only events with a greater id")
+    av = sub.add_parser("audit-verify", help="check that no sealed audit event was changed or removed")
+    av.add_argument(
+        "--expect", action="append", default=[], metavar="ID=DIGEST", help="a seal kept outside the database"
+    )
     ct = sub.add_parser("create-token", help="issue a token for a person (first administrator, break-glass)")
     ct.add_argument("user", help="email or user id")
     ct.add_argument("--scope", choices=("read", "write", "full"), default="read")
@@ -75,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "knowledge":
         return _knowledge(args)
 
-    if args.cmd in {"maintenance", "export-user", "erase-user", "audit-export"}:
+    if args.cmd in {"maintenance", "export-user", "erase-user", "audit-export", "audit-verify"}:
         return _lifecycle(args)
 
     if args.cmd == "storage":
@@ -343,7 +347,7 @@ def _create_token(args: argparse.Namespace) -> int:
 
 
 def _lifecycle(args: argparse.Namespace) -> int:
-    from agentic_sdlc.audit import export
+    from agentic_sdlc.audit import export, seals
     from agentic_sdlc.core.db import session_scope
     from agentic_sdlc.core.errors import DomainError
     from agentic_sdlc.lifecycle import retention, users
@@ -360,6 +364,17 @@ def _lifecycle(args: argparse.Namespace) -> int:
                 return 0
             sys.stdout.write(export.to_jsonl(rows))
             after = rows[-1]["id"]
+    if args.cmd == "audit-verify":
+        try:
+            expect = {int(i): digest for i, digest in (e.split("=", 1) for e in args.expect)}
+        except ValueError:
+            print("error: --expect takes ID=DIGEST", file=sys.stderr)
+            return 2
+        seals.seal()
+        with session_scope() as db:
+            result = seals.verify(db, expect=expect)
+        print(json.dumps(result, indent=2))
+        return 0 if result["ok"] else 1
     if args.cmd == "erase-user" and not args.yes:
         print("error: erasure cannot be undone; pass --yes to confirm", file=sys.stderr)
         return 2

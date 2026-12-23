@@ -24,6 +24,7 @@ from agentic_sdlc.orm import (
     AgentRun,
     ApiToken,
     DocumentVersion,
+    IdempotencyKey,
     Project,
     Release,
     ToolInvocation,
@@ -77,6 +78,9 @@ def run_maintenance() -> dict[str, int]:
                     )
                 )
             )
+        report["idempotency_keys"] = _count(
+            db.execute(delete(IdempotencyKey).where(IdempotencyKey.created_at < now - timedelta(days=1)))
+        )
         if s.retention_tokens_days:
             cutoff = now - timedelta(days=s.retention_tokens_days)
             report["tokens"] = _count(

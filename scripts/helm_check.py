@@ -40,6 +40,7 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     "gvisor-docker": {
         "worker": {"sandboxBackend": "docker", "runtimeClassName": "gvisor"},
         "workerSecret": "asw-worker-credentials",
+        "secretFiles": {"worker": {"secret": {"secretName": "asw-worker-files"}}},
         "metrics": {"serviceMonitor": {"enabled": True}},
         "config": {
             "identity": "providers:\n  - id: corp\n    issuer: https://login.example.com\n",
@@ -199,7 +200,7 @@ def policy(name: str, docs: list[dict[str, Any]], values: dict[str, Any]) -> lis
             if not c.get("resources", {}).get("limits", {}).get("memory"):
                 errors.append(f"{where}: no memory limit")
             for env in c.get("env", []):
-                if SECRETISH.search(env["name"]) and "value" in env:
+                if env["name"] != "SECRETS_DIR" and SECRETISH.search(env["name"]) and "value" in env:
                     errors.append(
                         f"{where}: secret-like variable {env['name']} set in the manifest"
                     )

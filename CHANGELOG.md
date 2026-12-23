@@ -8,9 +8,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - S3-compatible storage for uploads and release artifacts (`STORAGE_BACKEND=s3`), and encryption of stored
   files with keys in Vault, AWS KMS or a variable (`STORAGE_ENCRYPTION`).
+- `Idempotency-Key` on every `POST`, so a request that timed out can be repeated safely.
+- Signed webhooks for workflow events (`webhooks:` in `INTEGRATIONS_FILE`).
+- Integration credentials can come from files (`NAME_FILE`, `SECRETS_DIR`, Helm `secretFiles`) and are read
+  on every use, so rotating them needs no restart.
+- Hourly hash-chained seals over the audit trail, and `agentic-sdlc audit-verify` to check them.
 
 ### Changed
 - Every read of a stored file checks that its content matches its hash.
+
+### Fixed
+- The audit export could skip an event if a longer-running transaction recorded a later one first.
 
 ## [0.2.0] - 2026-12-23
 

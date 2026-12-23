@@ -35,7 +35,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -47,6 +46,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from agentic_sdlc.core.errors import ValidationFailed
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import get_settings
 
 Kind = Literal["jira", "azure_boards", "confluence", "slack", "teams"]
@@ -89,17 +89,17 @@ class HttpEndpoint(BaseModel):
 
     def credential_available(self) -> bool:
         envs = [e for e in (self.username_env, self.token_env) if e]
-        return all(os.environ.get(e) for e in envs)
+        return all(get_secret(e) for e in envs)
 
     def _headers(self) -> dict[str, str]:
         if self.auth == "basic":
-            raw = f"{os.environ.get(self.username_env or '', '')}:{os.environ.get(self.token_env or '', '')}"
+            raw = f"{get_secret(self.username_env) or ''}:{get_secret(self.token_env) or ''}"
             return {"Authorization": "Basic " + base64.b64encode(raw.encode()).decode()}
         if self.auth == "pat":  # Azure DevOps: empty user name, PAT as password
-            raw = f":{os.environ.get(self.token_env or '', '')}"
+            raw = f":{get_secret(self.token_env) or ''}"
             return {"Authorization": "Basic " + base64.b64encode(raw.encode()).decode()}
         if self.auth == "bearer":
-            return {"Authorization": f"Bearer {os.environ.get(self.token_env or '', '')}"}
+            return {"Authorization": f"Bearer {get_secret(self.token_env) or ''}"}
         return {}
 
     def send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
@@ -149,7 +149,7 @@ class WorkToolConnection(HttpEndpoint):
 
     def credential_available(self) -> bool:
         if self.kind in ("slack", "teams"):
-            return bool(os.environ.get(self.webhook_url_env or ""))
+            return bool(get_secret(self.webhook_url_env))
         return super().credential_available()
 
     def public(self) -> dict[str, Any]:
@@ -163,7 +163,7 @@ class WorkToolConnection(HttpEndpoint):
         }
 
     def post_webhook(self, body: dict[str, Any]) -> None:
-        url = os.environ.get(self.webhook_url_env or "", "")
+        url = get_secret(self.webhook_url_env) or ""
         if not url:
             raise IntegrationError(
                 f"{self.name}: webhook URL is not configured on this server", retryable=False

@@ -38,6 +38,10 @@ spec:
           command: ["agentic-sdlc", "worker"]
           env:
             {{- include "asw.env" . | nindent 12 }}
+            {{- if .Values.secretFiles.worker }}
+            - name: SECRETS_DIR
+              value: /etc/agentic-sdlc/secrets
+            {{- end }}
             - name: SANDBOX_BACKEND
               value: {{ .Values.worker.sandboxBackend | quote }}
           envFrom:
@@ -75,8 +79,17 @@ spec:
             {{- toYaml .Values.worker.resources | nindent 12 }}
           volumeMounts:
             {{- include "asw.mounts" . | nindent 12 }}
+            {{- if .Values.secretFiles.worker }}
+            - name: secret-files
+              mountPath: /etc/agentic-sdlc/secrets
+              readOnly: true
+            {{- end }}
       volumes:
         {{- include "asw.volumes" . | nindent 8 }}
+        {{- with .Values.secretFiles.worker }}
+        - name: secret-files
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
       {{- with .Values.worker.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

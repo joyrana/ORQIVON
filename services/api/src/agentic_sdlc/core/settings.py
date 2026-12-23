@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -208,6 +209,8 @@ class Settings(BaseSettings):
     # Deployment targets (GitHub Actions, Jenkins, Azure Pipelines, Argo CD): `deploy_targets:` in
     # INTEGRATIONS_FILE, or this JSON list. See integrations.deploy_targets.
     deploy_targets: str | None = None
+    # Signed event webhooks: `webhooks:` in INTEGRATIONS_FILE, or this JSON list. See integrations.webhooks.
+    webhooks: str | None = None
     deploy_poll_s: int = Field(default=30, ge=1)
 
     # Workflow default limits
@@ -279,4 +282,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    # A directory with one file per setting or secret (see core.secrets). Variables win over it.
+    return Settings(_secrets_dir=os.environ.get("SECRETS_DIR") or None)

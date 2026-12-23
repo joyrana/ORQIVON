@@ -42,6 +42,8 @@ from typing import Any, Literal
 from dotenv import dotenv_values
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from agentic_sdlc.core.secrets import get_secret
+
 DEFAULT_ENDPOINT = "default"
 
 
@@ -100,12 +102,12 @@ class EndpointConfig(BaseModel):
 
     def resolved_url(self, env: dict[str, str] | None = None) -> str | None:
         env = env if env is not None else _environment()
-        url = self.base_url or (env.get(self.base_url_env) if self.base_url_env else None)
+        url = self.base_url or get_secret(self.base_url_env, env)
         return url.rstrip("/") if url else None
 
     def resolved_key(self, env: dict[str, str] | None = None) -> str | None:
         env = env if env is not None else _environment()
-        return env.get(self.api_key_env) if self.api_key_env else None
+        return get_secret(self.api_key_env, env)
 
     def is_configured(self, env: dict[str, str] | None = None) -> bool:
         """A URL for openai_compatible endpoints; a key for anthropic (its URL has a default)."""

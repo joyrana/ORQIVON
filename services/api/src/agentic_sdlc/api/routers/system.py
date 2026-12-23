@@ -13,6 +13,7 @@ from agentic_sdlc import __version__
 from agentic_sdlc.api.deps import DB, CurrentPrincipal
 from agentic_sdlc.api.schemas import DevUser, MeOut, SystemInfo
 from agentic_sdlc.core.errors import Forbidden
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.orm import Membership
 from agentic_sdlc.seed import DEV_USERS
@@ -110,12 +111,11 @@ def _schema_state(db: Any) -> str:
 def prometheus_metrics(db: DB, authorization: Annotated[str | None, Header()] = None) -> Any:
     """Prometheus exposition. Requires `Authorization: Bearer $METRICS_TOKEN` when that is set."""
     import hmac
-    import os
 
     from agentic_sdlc.core import metrics
     from agentic_sdlc.core.errors import Unauthorized
 
-    expected = os.environ.get(get_settings().metrics_token_env)
+    expected = get_secret(get_settings().metrics_token_env)
     if expected:
         given = (authorization or "").removeprefix("Bearer ").strip()
         if not hmac.compare_digest(given.encode(), expected.encode()):
