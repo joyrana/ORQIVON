@@ -24,6 +24,7 @@ ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
         READ_ALL
         | {
             "project.update",
+            "project.delete",
             "project.members.manage",
             "repository.manage",
             "document.upload",
@@ -57,8 +58,9 @@ ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
 }
 
 # Global administrators manage users and memberships and can read everything for support,
-# but they gain no approval authority and no write access to delivery artifacts.
-ADMIN_PERMISSIONS: Final = frozenset(READ_ALL | {"project.members.manage", "audit.read"})
+# but they gain no approval authority and no write access to delivery artifacts. They can delete a
+# project (after a grace period, and the audit trail stays), for when its owners have left.
+ADMIN_PERMISSIONS: Final = frozenset(READ_ALL | {"project.members.manage", "project.delete", "audit.read"})
 
 
 def permissions_for(roles: set[str], *, is_admin: bool) -> frozenset[str]:

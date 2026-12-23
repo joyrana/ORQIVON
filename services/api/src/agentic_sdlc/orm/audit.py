@@ -22,9 +22,8 @@ class AuditEvent(Base):
     actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     actor_type: Mapped[str] = mapped_column(String(20))  # human | agent | system
     action: Mapped[str] = mapped_column(String(80), index=True)
-    project_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("projects.id", ondelete="SET NULL"), index=True
-    )
+    # Not a foreign key: the trail outlives deleted projects.
+    project_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
     run_id: Mapped[uuid.UUID | None] = mapped_column()
     target_type: Mapped[str | None] = mapped_column(String(40))
     target_id: Mapped[str | None] = mapped_column(String(64))

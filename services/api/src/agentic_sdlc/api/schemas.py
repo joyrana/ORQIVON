@@ -95,9 +95,14 @@ class ProjectOut(ORMModel):
     limits: dict[str, Any]
     domains: list[str]
     is_sample: bool
+    deletion_due_at: datetime | None
     version: int
     created_at: datetime
     updated_at: datetime
+
+
+class ProjectDeletion(BaseModel):
+    confirm_key: str = Field(max_length=20, description="The project's key, typed as confirmation")
 
 
 class ProjectSummary(BaseModel):

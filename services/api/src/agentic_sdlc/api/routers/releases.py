@@ -94,7 +94,7 @@ def manual_rollback(
     )
     if dep is None:
         raise Conflict("no active staging deployment for this release")
-    releases.rollback(db, dep, f"manual rollback by {principal.email}: {body.reason}")
+    releases.rollback(db, dep, f"manual rollback: {body.reason}")
     audit.record(
         db,
         action="release.manual_rollback",
