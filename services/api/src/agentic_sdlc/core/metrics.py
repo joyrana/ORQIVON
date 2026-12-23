@@ -160,6 +160,22 @@ def render(db: Session) -> str:
         "Model cost in USD, by whether usage was estimated",
         [({"estimated": e}, c) for e, (_, c) in sorted(totals.items())],
     )
+    from agentic_sdlc.core.settings import get_settings
+    from agentic_sdlc.models.spend import spent_this_month
+
+    metric(
+        "asw_model_cost_usd_month",
+        "gauge",
+        "Model cost in USD since the start of the calendar month (UTC)",
+        [({}, spent_this_month(db))],
+    )
+    budget = get_settings().max_cost_usd_per_month
+    metric(
+        "asw_model_budget_usd_month",
+        "gauge",
+        "The workspace's monthly model budget in USD (absent when there is none)",
+        [({}, budget)] if budget is not None else [],
+    )
     from agentic_sdlc.orm import KnowledgeSyncState
 
     kstates = db.execute(
