@@ -84,6 +84,19 @@ The ID token must prove two things, and approval is refused if either is missing
 - **When:** the `auth_time` claim. Some providers send it only if you add it to the ID token as an optional
   claim; check yours before you turn this on.
 
+## SAML
+
+ORQIVON speaks OpenID Connect, not SAML. If your identity provider only offers SAML, put a broker in between:
+
+1. In [Keycloak](https://www.keycloak.org/), add your provider as a SAML v2.0 identity provider in a realm.
+2. In that realm, create a confidential OpenID Connect client with ORQIVON's redirect URI (above).
+3. Map the SAML attributes for email, name and groups to the `email`, `name` and `groups` claims.
+4. Declare the realm as ORQIVON's provider: `issuer: https://<keycloak>/realms/<realm>`.
+
+Email must arrive as verified: turn on **Trust Email** for the SAML provider only if it checks addresses.
+For approvals that need MFA, the broker must also pass on `amr` or `acr`. This setup is not part of
+ORQIVON's automated tests.
+
 ## Roles from directory groups
 
 `group_roles` maps a group to `admin`, or to a project (by key) and a role. Roles granted this way
