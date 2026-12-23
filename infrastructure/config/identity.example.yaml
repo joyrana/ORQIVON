@@ -8,6 +8,9 @@ oidc_providers:
     client_secret_env: OIDC_ENTRA_CLIENT_SECRET
     groups_claim: groups              # Entra: emit group *names* ("sAMAccountName") or map object ids below
     allowed_email_domains: [example.com]
+    # For approvals that need MFA: which claims prove a second factor (auth_time is also required).
+    # mfa_amr_values: [mfa]
+    # mfa_acr_values: []
     # Entra puts the email in `email` only when configured; `preferred_username` is common:
     # email_claim: preferred_username
     # require_email_verified: false   # only if your IdP never sends email_verified and you trust it
