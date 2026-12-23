@@ -70,3 +70,15 @@ def permissions_for(roles: set[str], *, is_admin: bool) -> frozenset[str]:
     if is_admin:
         granted |= ADMIN_PERMISSIONS
     return frozenset(granted)
+
+
+# What needs a person at a signed-in session, whatever the token's owner may do.
+SESSION_ONLY: Final = frozenset({"project.members.manage", "project.delete", "security.accept_risk"})
+
+
+def scope_allows(scope: str, permission: str) -> bool:
+    if scope == "full":
+        return True
+    if scope == "write":
+        return permission not in SESSION_ONLY
+    return scope == "read" and permission.endswith(".read")

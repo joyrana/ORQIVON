@@ -9,12 +9,12 @@ from collections.abc import Callable
 from threading import Lock
 from typing import Annotated
 
-from fastapi import Depends, Header, Path
+from fastapi import Depends, Header, Path, Request
 from sqlalchemy.orm import Session
 
 from agentic_sdlc.auth.service import Principal, authenticate, authorize
 from agentic_sdlc.core.db import get_db
-from agentic_sdlc.core.errors import RateLimited
+from agentic_sdlc.core.errors import Forbidden, RateLimited
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.orm import Project
 
@@ -106,10 +106,33 @@ class _Limiter:
 limiter = _Limiter()
 
 
-def current_principal(db: DB, authorization: Annotated[str | None, Header()] = None) -> Principal:
+def current_principal(
+    request: Request, db: DB, authorization: Annotated[str | None, Header()] = None
+) -> Principal:
     principal = authenticate(db, authorization)
     limiter.check(str(principal.token_id or principal.user_id), get_settings().rate_limit_per_minute)
+    if principal.scope == "read" and request.method not in ("GET", "HEAD"):
+        # Covers routes that act outside a project, or only ask for a read permission.
+        raise Forbidden("this API token is read-only", details={"scope": "read"})
+    if principal.scope != "full" and principal.token_id is not None:
+        _record_use(principal.token_id)
     return principal
+
+
+def _record_use(token_id: uuid.UUID) -> None:
+    """Note when an API token was last used, to the nearest five minutes, on its own transaction."""
+    from sqlalchemy import text
+
+    from agentic_sdlc.core.db import get_engine as engine
+
+    with engine().begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE api_tokens SET last_used_at = now() WHERE id = :id AND "
+                "(last_used_at IS NULL OR last_used_at < now() - interval '5 minutes')"
+            ),
+            {"id": token_id},
+        )
 
 
 CurrentPrincipal = Annotated[Principal, Depends(current_principal)]

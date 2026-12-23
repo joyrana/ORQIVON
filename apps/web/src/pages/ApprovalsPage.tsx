@@ -10,7 +10,7 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, unwrap } from "../api/client";
@@ -86,7 +86,8 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
           body: { decision, comment },
         }),
       ),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["project", projectId] }),
+    // Also after an error: the request may have gone stale, or the second factor may have expired.
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["project", projectId] }),
   });
   const gate = GATE[a.gate] ?? { title: a.gate, link: "." };
   const d = a.decision as {
@@ -128,13 +129,15 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
               <Textarea value={comment} onChange={(_, v) => setComment(v.value)} resize="vertical" />
             </Field>
             <div className={s.row}>
-              <Button
-                appearance="primary"
-                disabled={decide.isPending}
-                onClick={() => decide.mutate("approved")}
-              >
-                Approve v{a.artifact_version}
-              </Button>
+              {!a.mfa_required && (
+                <Button
+                  appearance="primary"
+                  disabled={decide.isPending}
+                  onClick={() => decide.mutate("approved")}
+                >
+                  Approve v{a.artifact_version}
+                </Button>
+              )}
               {a.gate === "architecture" && (
                 <Button
                   disabled={decide.isPending || !comment.trim()}
@@ -150,11 +153,44 @@ function ApprovalCard({ a, projectId }: { a: Approval; projectId: string }) {
                 Reject
               </Button>
             </div>
+            {a.mfa_required && <StepUp />}
             {decide.error && <ErrorNotice error={decide.error} />}
           </>
         ) : (
           <Text className={s.muted}>You can’t decide this: {a.cannot_decide_reason}.</Text>
         ))}
     </article>
+  );
+}
+
+/** Approving this gate needs a recent second factor, which only the identity provider can check. */
+function StepUp() {
+  const s = useStyles();
+  const providers = useQuery({
+    queryKey: ["sign-in-providers"],
+    queryFn: () => unwrap(api.GET("/api/v1/auth/providers")),
+  });
+  if (!providers.data) return null;
+  const back = encodeURIComponent(window.location.pathname);
+  return (
+    <>
+      <Text>
+        {providers.data.providers.length
+          ? "To approve, confirm it’s you with your second factor. You’ll come back to this page."
+          : "Approving needs multi-factor authentication, but single sign-on isn’t set up. Ask an administrator."}
+      </Text>
+      <div className={s.row}>
+        {providers.data.providers.map((p) => (
+          <Button
+            key={p.name}
+            as="a"
+            appearance="primary"
+            href={`${p.login_url}?step_up=true&return_to=${back}`}
+          >
+            Confirm with {p.display_name}
+          </Button>
+        ))}
+      </div>
+    </>
   );
 }

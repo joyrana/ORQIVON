@@ -99,6 +99,7 @@ class ApprovalOut(BaseModel):
     created_at: datetime
     can_decide: bool
     cannot_decide_reason: str | None
+    mfa_required: bool  # sign in again with a second factor before approving
     decision: dict[str, Any] | None
 
 
@@ -196,6 +197,8 @@ def _approval_out(db: DB, principal: CurrentPrincipal, req: ApprovalRequest) -> 
     reason: str | None = None
     if req.status != "pending":
         reason = f"request is {req.status}"
+    elif principal.scope != "full":
+        reason = "API tokens cannot make approval decisions"
     elif not (principal.roles_in(db, req.project_id) & set(req.required_roles)):
         reason = "requires role: " + " or ".join(r.replace("_", " ") for r in req.required_roles)
     elif req.gate == "release_production" and not get_settings().production_deploy_enabled:
@@ -231,6 +234,7 @@ def _approval_out(db: DB, principal: CurrentPrincipal, req: ApprovalRequest) -> 
         created_at=req.created_at,
         can_decide=reason is None,
         cannot_decide_reason=reason,
+        mfa_required=reason is None and approvals.mfa_missing(principal, req.gate),
         decision=decision,
     )
 

@@ -56,10 +56,13 @@ def _web(path: str, *, fragment: dict[str, str] | None = None, query: dict[str, 
 
 @router.get("/auth/oidc/{provider}/login")
 def login(
-    provider: str, db: DB, return_to: Annotated[str | None, Query(max_length=500)] = None
+    provider: str,
+    db: DB,
+    return_to: Annotated[str | None, Query(max_length=500)] = None,
+    step_up: Annotated[bool, Query(description="Authenticate again, with a second factor")] = False,
 ) -> RedirectResponse:
     try:
-        url = oidc.begin_login(db, provider, return_to)
+        url = oidc.begin_login(db, provider, return_to, step_up=step_up)
     except oidc.SignInDenied as exc:
         return RedirectResponse(_web("/", query={"sso_error": exc.message}), status_code=302)
     db.commit()

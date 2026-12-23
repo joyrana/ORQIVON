@@ -33,7 +33,14 @@ class Settings(BaseSettings):
     # Authentication
     auth_mode: Literal["token"] = "token"
     dev_seed_users: bool = True
-    token_ttl_days: int = 30
+    api_token_max_days: int = Field(default=365, ge=1)  # longest life of an API token
+    # Approval gates that need multi-factor authentication, verified by the identity provider within
+    # the last approval_mfa_max_age_minutes: architecture, implementation_scope, release_staging,
+    # release_production.
+    approval_mfa_gates: list[
+        Literal["architecture", "implementation_scope", "release_staging", "release_production"]
+    ] = Field(default_factory=list)
+    approval_mfa_max_age_minutes: int = Field(default=60, ge=1)
 
     # Data lifecycle (lifecycle/). 0 keeps that kind of data until its project is deleted.
     project_deletion_grace_days: int = Field(default=7, ge=0, le=90)

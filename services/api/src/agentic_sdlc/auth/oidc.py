@@ -21,7 +21,7 @@ import hashlib
 import secrets
 import threading
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -146,7 +146,8 @@ def provider_or_404(name: str) -> OidcProvider:
     return p
 
 
-def begin_login(db: Session, provider: str, return_to: str | None) -> str:
+def begin_login(db: Session, provider: str, return_to: str | None, *, step_up: bool = False) -> str:
+    """`step_up` asks the provider to authenticate the person again, with a second factor."""
     p = provider_or_404(provider)
     meta = discovery(p)
     state, nonce, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(32), secrets.token_urlsafe(64)
@@ -170,6 +171,10 @@ def begin_login(db: Session, provider: str, return_to: str | None) -> str:
         "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()),
         "code_challenge_method": "S256",
     }
+    if step_up:
+        query |= {"prompt": "login", "max_age": "0"}
+        if p.mfa_acr_values:
+            query["acr_values"] = " ".join(p.mfa_acr_values)
     return f"{meta['authorization_endpoint']}?{urlencode(query)}"
 
 
@@ -227,8 +232,13 @@ def complete_login(
     tokens = _exchange(p, code, row.code_verifier)
     claims = validate_id_token(p, tokens["id_token"], row.nonce)
     user = _resolve_user(db, p, claims)
-    session = issue_token(
-        db, user, name=f"sso:{p.name}", ttl_days=None, ttl=timedelta(hours=get_settings().sso_session_hours)
+    mfa_at = mfa_time(p, claims)
+    _, session = issue_token(
+        db,
+        user,
+        name=f"sso:{p.name}",
+        ttl=timedelta(hours=get_settings().sso_session_hours),
+        mfa_at=mfa_at,
     )
     audit.record(
         db,
@@ -237,9 +247,29 @@ def complete_login(
         actor_type="human",
         target_type="user",
         target_id=user.id,
-        details={"provider": p.name, "subject": claims["sub"]},
+        details={"provider": p.name, "subject": claims["sub"], "mfa": mfa_at is not None},
     )
     return session, row.return_to
+
+
+def mfa_time(p: OidcProvider, claims: dict[str, Any]) -> datetime | None:
+    """When the provider verified a second factor, or None if the token does not prove that it did.
+
+    `auth_time` is required: `iat` only says when the token was issued, which can be long after the
+    person last authenticated.
+    """
+    amr = claims.get("amr")
+    methods = {str(m) for m in amr} if isinstance(amr, list) else set()
+    acr = str(claims.get("acr") or "")
+    if not (methods & set(p.mfa_amr_values) or (acr and acr in p.mfa_acr_values)):
+        return None
+    at = claims.get("auth_time")
+    if isinstance(at, bool) or not isinstance(at, int | float) or at <= 0:
+        return None
+    try:
+        return min(datetime.fromtimestamp(at, UTC), utcnow())
+    except (OverflowError, ValueError, OSError):
+        return None
 
 
 def _resolve_user(db: Session, p: OidcProvider, claims: dict[str, Any]) -> User:

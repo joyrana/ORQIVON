@@ -68,7 +68,7 @@ def seed_dev_users(db: Session) -> list[tuple[User, str]]:
             db.flush()
         existing = db.scalar(select(ApiToken).where(ApiToken.token_hash == hash_token(token)))
         if existing is None:
-            issue_token(db, user, name="development", ttl_days=None, raw=token)
+            issue_token(db, user, name="development", ttl=None, raw=token)
         elif existing.revoked_at is not None:
             existing.revoked_at = None  # e.g. signed out before sign-out spared development tokens
         created.append((user, token))
