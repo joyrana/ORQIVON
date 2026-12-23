@@ -73,14 +73,30 @@ model runs).
 | 14 | Contradictions across different nouns or units were missed | `requirements` evaluation | Synonyms, unit conversion and bound directions | eval + `test_extraction_rules.py` |
 | 15 | The API image build failed when postgresql.org dropped the signing-key download | Three CI builds failed with curl error 56 | Key downloaded to a file with retries before `gpg --dearmor` | CI image build and Compose jobs |
 
+## Second enterprise review (2026-12-23)
+
+After the gaps of the first review were closed, the whole project was reviewed again. Found and fixed:
+
+| Finding | How it was found |
+|---|---|
+| No graph could be written to a real TrustGraph 3.x | First live run |
+| Suspicious passages were sent to the model with only a request to ignore them | Reading the model path beside the rule-based one |
+| The audit export could skip an event | Reasoning about commit order while adding seals; now a test |
+| A sign-in could be finished in another person's browser | Review of the sign-in flow while adding SAML |
+| Any size of request was read into memory, before sign-in | Review of public endpoints |
+| Metrics, including spending, were readable through the ingress without a token | Review of public endpoints |
+| The web app sent no content security policy; uploads over 1 MB failed in Docker Compose | Review of the web server's configuration |
+| Low contrast in the dark theme; code and diagrams out of reach of the keyboard | axe on every page |
+
 ## Not verified here
 
 - **A real model.** No GPU or model endpoint was available. The model path is exercised end to end
   against an OpenAI-compatible fake server (structured output, fallback, whole-file edits, test
   generation), and `make evals-live MODEL=…` measures a real one once configured.
 - **Real third-party services.** Git hosts, identity providers, CI/CD systems, Jira, Azure DevOps,
-  Confluence, Slack and Teams are tested against fakes that follow their documented APIs. Each
-  connector needs one check against the real service in a customer or staging environment.
+  Confluence, Slack, Teams, S3, Vault and AWS KMS are tested against fakes that follow their documented APIs.
+  Each needs one check against the real service in a customer or staging environment. The first live run
+  against TrustGraph is a warning: both ways we wrote to it were wrong, although every simulated test passed.
 - **A real Kubernetes cluster and gVisor.** The chart is schema- and policy-validated and the
   Docker backend is tested against a fake daemon; neither has run on a cluster here.
 - **Production deployment** stays disabled by policy until a customer enables it.

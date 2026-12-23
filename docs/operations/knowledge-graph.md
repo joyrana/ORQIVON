@@ -22,7 +22,8 @@ The `change-impact` skill (planner agent) wraps `impact` and `gaps` for workflow
 
 ## Adding TrustGraph (GraphRAG and SPARQL)
 
-1. Run TrustGraph 3.x. Its configuration builder (`npx @trustgraph/config`) generates a Docker
+1. Run TrustGraph 3.2; ORQIVON is tested weekly against 3.2.1 (`scripts/trustgraph-test.sh`). Its makers
+   still mark 3.2 as a development version, and their latest stable one, 2.11, is not tested here. Its configuration builder (`npx @trustgraph/config`) generates a Docker
    Compose file or Kubernetes manifests. Give it an LLM and an embeddings model. For data to stay
    in-house, use self-hosted models (for example Ollama or vLLM).
 2. Point ORQIVON at its API gateway:
