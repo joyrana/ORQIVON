@@ -1,5 +1,5 @@
 # Web workspace: build static assets, serve with nginx, proxy /api to the API service.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /web
 COPY apps/web/package.json apps/web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
