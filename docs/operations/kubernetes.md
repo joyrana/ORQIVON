@@ -99,6 +99,25 @@ nightly by a CronJob, for the security gate's dependency scan. The CronJob is th
 that needs to reach the advisory source (`advisories.source` can point at an internal mirror).
 See [security scanning](security-scanning.md).
 
+## Rotating secrets
+
+Pods read secrets when they start, so a rotation is: change the Secret, then restart.
+
+```bash
+kubectl -n agentic-sdlc rollout restart deployment/asw-agentic-sdlc-api deployment/asw-agentic-sdlc-worker
+```
+
+To avoid an interruption, add the new credential before you remove the old one: create a second database
+user, client secret or Git token, switch, restart, then revoke the first. `SCIM_BEARER_TOKEN` and
+`METRICS_TOKEN` hold one value, so change both sides together.
+
+To keep secrets in Vault, AWS Secrets Manager or Azure Key Vault, use
+[External Secrets Operator](https://external-secrets.io/) to fill the Secret that `existingSecret` names. It
+updates the Secret but does not restart pods; add a reloader, or restart as above.
+
+If a secret leaks, revoke it at its source first. API tokens and sessions of one person are revoked by
+deactivating them in your identity provider.
+
 ## Scaling
 
 - **API and web**: stateless. Set `api.autoscaling.enabled` or `web.autoscaling.enabled` to scale on CPU

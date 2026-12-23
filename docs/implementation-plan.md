@@ -107,6 +107,7 @@ These are needed before selling to regulated buyers and are outside this reposit
   audit trail and tests are evidence for them, not substitutes.
 - **A design partner**: one customer running it on a real repository with a real model, to measure
   acceptance pass rate and token estimates and to check each connector against the real service.
+  Material for reviewers is in [compliance](compliance/README.md).
 - **Legal**: confirm employer IP and outside-work policy, terms of service and DPA templates, and
   the licence of whichever model the customer serves.
 

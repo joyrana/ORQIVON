@@ -457,6 +457,8 @@ New decisions go in `docs/decisions/NNNN-title.md` with context, decision, conse
 
 ## Roadmap
 
+What comes next is in [ROADMAP.md](ROADMAP.md). For security and risk reviewers: [compliance pack](docs/compliance/README.md) and [API versioning policy](docs/api-policy.md).
+
 Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-against-the-phase-definitions)):
 
 - [x] Release gate "request changes" becomes a defect for the Developer agent; a new candidate returns to the gate
@@ -471,6 +473,7 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Security gate on every change: secrets, risky code, vulnerable dependencies (offline OSV mirror) and any SARIF analyser; introduced findings go back to the Developer agent ([security scanning](docs/operations/security-scanning.md))
 - [x] Deploy through your own pipeline: GitHub Actions, Jenkins, Azure Pipelines or Argo CD, followed to completion, verified and rolled back by redeploying the previous release; production stays behind policy and its own approval ([deployment targets](docs/operations/integrations.md#deployment-targets-github-actions-jenkins-azure-pipelines-argo-cd))
 - [x] Limited API tokens (read or write, one project, always expiring) and multi-factor authentication on the approval gates you choose ([identity](docs/operations/identity.md))
+- [x] Monthly model budgets for a project and the workspace ([models](docs/operations/models.md#spending-limits))
 - [x] Data retention, project deletion with a grace period, export and erasure of a person's data, and audit export for a SIEM ([data lifecycle](docs/operations/data-lifecycle.md))
 - [x] Knowledge graph on an SDLC ontology: trace any artifact to its sources, see everything a change would touch, find coverage gaps; optional TrustGraph sync for GraphRAG answers and SPARQL ([knowledge graph](docs/operations/knowledge-graph.md))
 - [x] Domain packs: a cash-equities pack (terminology, analyst checklists, sourced US/EU/UK/India market rules) that guides the BA agent's questions and answers domain questions through TrustGraph ([domain packs](docs/operations/knowledge-graph.md#domain-packs-industry-knowledge-for-the-ba-agent))
