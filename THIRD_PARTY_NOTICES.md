@@ -265,7 +265,7 @@ their source is available at the linked upstream location.
 | [embla-carousel](https://github.com/davidjerleke/embla-carousel) | 8.6.0 | MIT |  |
 | [embla-carousel-autoplay](https://github.com/davidjerleke/embla-carousel) | 8.6.0 | MIT |  |
 | [embla-carousel-fade](https://github.com/davidjerleke/embla-carousel) | 8.6.0 | MIT |  |
-| [es-toolkit](https://github.com/toss/es-toolkit) | 1.52.0 | MIT |  |
+| [es-toolkit](https://github.com/toss/es-toolkit) | 1.54.0 | MIT |  |
 | [hachure-fill](https://github.com/pshihn/hachure-fill) | 0.5.2 | MIT |  |
 | [iconv-lite](https://github.com/ashtuchkin/iconv-lite) | 0.6.3 | MIT |  |
 | import-meta-resolve | 4.2.0 | MIT |  |
