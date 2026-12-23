@@ -23,7 +23,14 @@ from sqlalchemy.orm import Session
 from agentic_sdlc.audit import service as audit
 from agentic_sdlc.auth.service import Principal, ensure_writable
 from agentic_sdlc.core.db import utcnow
-from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, PolicyViolation, ValidationFailed
+from agentic_sdlc.core.errors import (
+    Conflict,
+    Forbidden,
+    MfaRequired,
+    NotFound,
+    PolicyViolation,
+    ValidationFailed,
+)
 from agentic_sdlc.core.hashing import content_hash
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.events import service as events
@@ -177,6 +184,14 @@ def decision_for(db: Session, request_id: uuid.UUID) -> ApprovalDecision | None:
     return db.scalar(select(ApprovalDecision).where(ApprovalDecision.request_id == request_id))
 
 
+def mfa_missing(principal: Principal, gate: str) -> bool:
+    s = get_settings()
+    if gate not in s.approval_mfa_gates:
+        return False
+    max_age = timedelta(minutes=s.approval_mfa_max_age_minutes)
+    return principal.mfa_at is None or principal.mfa_at < utcnow() - max_age
+
+
 def decide(
     db: Session, principal: Principal, req: ApprovalRequest, *, decision: str, comment: str = ""
 ) -> ApprovalDecision:
@@ -184,6 +199,8 @@ def decide(
         raise ValidationFailed("decision must be approved, rejected or changes_requested")
     if principal.is_service_account:
         raise Forbidden("agents cannot make approval decisions")
+    if principal.scope != "full":
+        raise Forbidden("API tokens cannot make approval decisions; sign in")
     held = principal.roles_in(db, req.project_id) & set(req.required_roles)
     if not held:
         raise Forbidden(
@@ -219,6 +236,13 @@ def decide(
     ):
         raise PolicyViolation("production deployment is disabled by policy")
 
+    # Only approving lets work through, so rejecting stays possible without a second factor.
+    if decision == "approved" and mfa_missing(principal, req.gate):
+        raise MfaRequired(
+            "approving this needs a recent sign-in with multi-factor authentication",
+            details={"gate": req.gate, "max_age_minutes": get_settings().approval_mfa_max_age_minutes},
+        )
+
     record = ApprovalDecision(
         request_id=req.id,
         approver_id=principal.user_id,
@@ -251,6 +275,7 @@ def decide(
             "content_hash": digest,
             "role": record.approver_role,
             "comment": comment[:500],
+            "mfa_at": principal.mfa_at.isoformat() if principal.mfa_at else None,
         },
     )
     events.emit(

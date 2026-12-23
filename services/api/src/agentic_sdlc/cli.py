@@ -41,6 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     eu.add_argument("--yes", action="store_true", help="confirm: this cannot be undone")
     ax = sub.add_parser("audit-export", help="print the audit trail as JSON Lines")
     ax.add_argument("--after", type=int, default=0, help="only events with a greater id")
+    ct = sub.add_parser("create-token", help="issue a token for a person (first administrator, break-glass)")
+    ct.add_argument("user", help="email or user id")
+    ct.add_argument("--scope", choices=("read", "write", "full"), default="read")
+    ct.add_argument("--hours", type=int, default=8, help="lifetime (default: 8)")
     adv = sub.add_parser("advisories", help="mirror OSV advisories for offline dependency scanning")
     asub = adv.add_subparsers(dest="advisories_cmd", required=True)
     syn = asub.add_parser("sync", help="download and swap in the advisory exports")
@@ -67,6 +71,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd in {"maintenance", "export-user", "erase-user", "audit-export"}:
         return _lifecycle(args)
+
+    if args.cmd == "create-token":
+        return _create_token(args)
 
     if args.cmd == "advisories":
         from pathlib import Path
@@ -278,6 +285,42 @@ def _knowledge(args: argparse.Namespace) -> int:
             failed += 1
             print(json.dumps({"project_id": str(pid), "status": "error", "error": str(err)}))
     return 1 if failed else 0
+
+
+def _create_token(args: argparse.Namespace) -> int:
+    from datetime import timedelta
+
+    from agentic_sdlc.audit import service as audit
+    from agentic_sdlc.auth.service import issue_token
+    from agentic_sdlc.core.db import session_scope
+    from agentic_sdlc.core.errors import DomainError
+    from agentic_sdlc.lifecycle.users import find_user
+
+    if args.hours < 1:
+        print("error: --hours must be at least 1", file=sys.stderr)
+        return 2
+    try:
+        with session_scope() as db:
+            user = find_user(db, args.user)
+            if user.is_service_account or not user.is_active:
+                print("error: that account cannot sign in", file=sys.stderr)
+                return 1
+            token, raw = issue_token(db, user, name="cli", ttl=timedelta(hours=args.hours), scope=args.scope)
+            db.flush()
+            audit.record(
+                db,
+                action="token.created",
+                actor_id=None,
+                actor_type="system",
+                target_type="api_token",
+                target_id=token.id,
+                details={"for": str(user.id), "scope": args.scope, "hours": args.hours, "via": "cli"},
+            )
+    except DomainError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(raw)
+    return 0
 
 
 def _lifecycle(args: argparse.Namespace) -> int:

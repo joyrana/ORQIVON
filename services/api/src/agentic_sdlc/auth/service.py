@@ -6,12 +6,12 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agentic_sdlc.auth.policy import permissions_for
+from agentic_sdlc.auth.policy import permissions_for, scope_allows
 from agentic_sdlc.core.db import utcnow
 from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, Unauthorized
 from agentic_sdlc.orm import ApiToken, Membership, Project, User
@@ -28,22 +28,25 @@ def issue_token(
     user: User,
     *,
     name: str,
-    ttl_days: int | None,
+    ttl: timedelta | None,
     raw: str | None = None,
-    ttl: timedelta | None = None,
-) -> str:
+    scope: str = "full",
+    project_id: uuid.UUID | None = None,
+    mfa_at: datetime | None = None,
+) -> tuple[ApiToken, str]:
     """Create a token. `raw` lets development seeding use documented values; never used in production."""
-    token = raw or TOKEN_PREFIX + secrets.token_urlsafe(32)
-    lifetime = ttl or (timedelta(days=ttl_days) if ttl_days else None)
-    db.add(
-        ApiToken(
-            user_id=user.id,
-            name=name,
-            token_hash=hash_token(token),
-            expires_at=(utcnow() + lifetime) if lifetime else None,
-        )
+    value = raw or TOKEN_PREFIX + secrets.token_urlsafe(32)
+    token = ApiToken(
+        user_id=user.id,
+        name=name,
+        token_hash=hash_token(value),
+        expires_at=(utcnow() + ttl) if ttl else None,
+        scope=scope,
+        project_id=project_id,
+        mfa_at=mfa_at,
     )
-    return token
+    db.add(token)
+    return token, value
 
 
 @dataclass
@@ -54,6 +57,10 @@ class Principal:
     is_admin: bool
     is_service_account: bool
     token_id: uuid.UUID | None = None
+    # What the token used for this request allows; "full" for signed-in sessions and the worker.
+    scope: str = "full"
+    only_project: uuid.UUID | None = None
+    mfa_at: datetime | None = None
     _roles: dict[uuid.UUID, set[str]] = field(default_factory=dict, repr=False)
 
     @property
@@ -61,6 +68,8 @@ class Principal:
         return "agent" if self.is_service_account else "human"
 
     def roles_in(self, db: Session, project_id: uuid.UUID) -> set[str]:
+        if self.only_project is not None and project_id != self.only_project:
+            return set()
         if project_id not in self._roles:
             rows = db.scalars(
                 select(Membership.role).where(
@@ -74,14 +83,19 @@ class Principal:
         self._roles.clear()
 
 
-def principal_from_user(user: User, token_id: uuid.UUID | None = None) -> Principal:
+def principal_from_user(user: User, token: ApiToken | None = None) -> Principal:
+    only_project = token.project_id if token else None
     return Principal(
         user_id=user.id,
         email=user.email,
         display_name=user.display_name,
-        is_admin=user.is_admin,
+        # A token for one project says nothing about the rest of the workspace.
+        is_admin=user.is_admin and only_project is None,
         is_service_account=user.is_service_account,
-        token_id=token_id,
+        token_id=token.id if token else None,
+        scope=token.scope if token else "full",
+        only_project=only_project,
+        mfa_at=token.mfa_at if token else None,
     )
 
 
@@ -104,7 +118,7 @@ def authenticate(db: Session, authorization: str | None) -> Principal:
     if user.is_service_account:
         # Agents never call the public API; they act through the worker with internal principals.
         raise Unauthorized("service accounts cannot use the public API")
-    return principal_from_user(user, token.id)
+    return principal_from_user(user, token)
 
 
 def authorize(db: Session, principal: Principal, project_id: uuid.UUID, permission: str) -> Project:
@@ -118,6 +132,11 @@ def authorize(db: Session, principal: Principal, project_id: uuid.UUID, permissi
         raise NotFound("project not found")
     if permission not in permissions_for(roles, is_admin=principal.is_admin):
         raise Forbidden(f"missing permission '{permission}'", details={"permission": permission})
+    if not scope_allows(principal.scope, permission):
+        raise Forbidden(
+            f"this API token's scope does not allow '{permission}'",
+            details={"permission": permission, "scope": principal.scope},
+        )
     if not permission.endswith(".read") and permission != "project.delete":
         ensure_writable(project)
     return project

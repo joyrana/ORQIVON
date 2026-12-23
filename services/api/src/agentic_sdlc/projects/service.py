@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from agentic_sdlc.audit import service as audit
 from agentic_sdlc.auth.service import Principal
-from agentic_sdlc.core.errors import Conflict, NotFound, ValidationFailed
+from agentic_sdlc.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from agentic_sdlc.core.gitenv import git_env
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.events import service as events
@@ -65,6 +65,8 @@ def create_project(
     domains: list[str] | None = None,
     is_sample: bool = False,
 ) -> Project:
+    if principal.only_project is not None:
+        raise Forbidden("this API token is limited to one project")
     if not name.strip():
         raise ValidationFailed("name is required")
     if key is not None:
@@ -113,6 +115,8 @@ def list_projects(db: Session, principal: Principal) -> list[Project]:
         .distinct()
         .order_by(Project.created_at.desc())
     )
+    if principal.only_project is not None:
+        stmt = stmt.where(Project.id == principal.only_project)
     return list(db.scalars(stmt))
 
 

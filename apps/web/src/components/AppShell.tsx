@@ -12,9 +12,9 @@ import {
   makeStyles,
   tokens,
 } from "@fluentui/react-components";
-import { SignOut20Regular } from "@fluentui/react-icons";
+import { Key20Regular, SignOut20Regular } from "@fluentui/react-icons";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet } from "react-router-dom";
+import { Link, Outlet, useNavigate } from "react-router-dom";
 import { api, unwrap } from "../api/client";
 import { useAuth } from "../auth";
 
@@ -66,6 +66,7 @@ const useStyles = makeStyles({
 export function AppShell() {
   const s = useStyles();
   const { me, signOut } = useAuth();
+  const navigate = useNavigate();
   const info = useQuery({ queryKey: ["system-info"], queryFn: () => unwrap(api.GET("/api/v1/system/info")) });
   return (
     <div className={s.root}>
@@ -106,6 +107,9 @@ export function AppShell() {
             <MenuPopover>
               <MenuList>
                 <MenuItem disabled>{me.email}</MenuItem>
+                <MenuItem icon={<Key20Regular />} onClick={() => void navigate("/tokens")}>
+                  API tokens
+                </MenuItem>
                 <MenuItem icon={<SignOut20Regular />} onClick={signOut}>
                   Sign out
                 </MenuItem>

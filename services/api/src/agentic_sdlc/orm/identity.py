@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from agentic_sdlc.core.db import Base, IdMixin, TimestampMixin
@@ -31,12 +31,21 @@ class User(IdMixin, TimestampMixin, Base):
 
 class ApiToken(IdMixin, TimestampMixin, Base):
     __tablename__ = "api_tokens"
+    __table_args__ = (CheckConstraint("scope in ('full','write','read')", name="scope"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # full: a signed-in session. read / write: an API token, which can never do what needs a person.
+    scope: Mapped[str] = mapped_column(String(10), default="full", server_default="full")
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the identity provider last verified more than one factor for this session.
+    mfa_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User] = relationship()
 

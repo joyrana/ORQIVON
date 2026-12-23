@@ -194,7 +194,8 @@ def dev_users() -> list[DevUser]:
 def me(db: DB, principal: CurrentPrincipal) -> MeOut:
     roles: dict[str, list[str]] = defaultdict(list)
     for m in db.scalars(select(Membership).where(Membership.user_id == principal.user_id)):
-        roles[str(m.project_id)].append(m.role)
+        if principal.only_project in (None, m.project_id):
+            roles[str(m.project_id)].append(m.role)
     return MeOut(
         id=principal.user_id,
         email=principal.email,

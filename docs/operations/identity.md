@@ -39,7 +39,50 @@ What the platform checks on every sign-in:
   session on the server.
 - **ID tokens and provider access tokens** are never stored.
 
-API tokens still work for automation and break-glass access.
+## API tokens
+
+People create their own tokens under **their name > API tokens**, for scripts and integrations.
+
+| | |
+|---|---|
+| Access | *Read only*, or *Read and write* |
+| Project | All of the person's projects, or one |
+| Life | 90 days by default, `API_TOKEN_MAX_DAYS` (default 365) at most |
+| Limit | 25 active tokens per person |
+
+A token can never do more than its owner, and loses access when they do. No token can approve or reject,
+manage members, accept a security risk, delete a project or create more tokens; those need a signed-in
+session. Read-only tokens cannot ask TrustGraph questions either, because each one costs a model call.
+Creating and revoking tokens is audited. Tokens are stored hashed and shown once.
+
+For the first administrator, or when your identity provider is down, issue one on the server:
+
+```bash
+agentic-sdlc create-token ana@example.com --scope full --hours 2
+```
+
+`full` is equivalent to signing in, except where an approval needs a second factor. The command is audited.
+
+## Multi-factor authentication for approvals
+
+Your identity provider decides who needs a second factor to sign in. To also require a *recent* one to
+approve, list the gates:
+
+```bash
+APPROVAL_MFA_GATES='["release_staging","release_production"]'   # also: architecture, implementation_scope
+APPROVAL_MFA_MAX_AGE_MINUTES=60
+```
+
+Approvers whose second factor is missing or older than that are sent back to the identity provider, then
+return to the approval. Rejecting never needs it. The time is recorded with the approval in the audit
+trail. Single sign-on must be configured; without it, nobody can approve these gates.
+
+The ID token must prove two things, and approval is refused if either is missing:
+
+- **That a second factor was used:** an `amr` claim containing one of `mfa_amr_values` (default `mfa`), or
+  an `acr` claim equal to one of `mfa_acr_values`. Set these per provider in the identity file.
+- **When:** the `auth_time` claim. Some providers send it only if you add it to the ID token as an optional
+  claim; check yours before you turn this on.
 
 ## Roles from directory groups
 
