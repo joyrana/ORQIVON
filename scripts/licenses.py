@@ -32,6 +32,7 @@ PY_ROOT_DIST = "agentic-sdlc"
 
 PERMISSIVE = {
     "MIT",
+    "MIT-0",
     "ISC",
     "BSD-2-Clause",
     "BSD-3-Clause",

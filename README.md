@@ -472,6 +472,7 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Backlog export to Jira and Azure Boards, Confluence and PDF import, Slack and Teams notifications ([integrations](docs/operations/integrations.md))
 - [x] Security gate on every change: secrets, risky code, vulnerable dependencies (offline OSV mirror) and any SARIF analyser; introduced findings go back to the Developer agent ([security scanning](docs/operations/security-scanning.md))
 - [x] Deploy through your own pipeline: GitHub Actions, Jenkins, Azure Pipelines or Argo CD, followed to completion, verified and rolled back by redeploying the previous release; production stays behind policy and its own approval ([deployment targets](docs/operations/integrations.md#deployment-targets-github-actions-jenkins-azure-pipelines-argo-cd))
+- [x] S3-compatible file storage, and file encryption with keys in Vault or AWS KMS ([storage](docs/operations/storage.md))
 - [x] Limited API tokens (read or write, one project, always expiring) and multi-factor authentication on the approval gates you choose ([identity](docs/operations/identity.md))
 - [x] Monthly model budgets for a project and the workspace ([models](docs/operations/models.md#spending-limits))
 - [x] Data retention, project deletion with a grace period, export and erasure of a person's data, and audit export for a SIEM ([data lifecycle](docs/operations/data-lifecycle.md))

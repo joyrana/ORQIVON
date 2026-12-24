@@ -133,6 +133,8 @@ deactivating them in your identity provider.
 - **Node maintenance**: every component has a PodDisruptionBudget. The API keeps
   `api.pdb.minAvailable` pods; workers and web lose at most one at a time. A worker finishes its job
   within `terminationGracePeriodSeconds`; a job cut short runs again on another worker.
+- **Files**: uploads and release artifacts can go to S3-compatible storage instead of the shared volume, and
+  can be encrypted ([storage](storage.md)).
 - **Database**: modest. Hundreds of concurrent runs fit on 2 vCPU / 8 GB. Each API or worker process
   opens at most `DB_POOL_SIZE` + `DB_MAX_OVERFLOW` + 5 connections (25 by default; workers also open a
   short one for checkpoints). Multiply by the most pods you allow and stay below PostgreSQL's

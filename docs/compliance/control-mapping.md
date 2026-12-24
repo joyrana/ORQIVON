@@ -19,6 +19,7 @@ evidence it. Confirm the mapping with yours.
 | Signed images, provenance and pinned dependencies | CC8.1 | 5.21 | Verify them before you deploy |
 | Retention, deletion and erasure | C1.2 | 8.10 | Set retention periods; expire backups |
 | Checksummed backup and restore | A1.2 | 8.13 | Copy backups off the cluster; rehearse a restore |
+| Encryption of stored files with keys in your KMS | CC6.1 | 8.24 | Turn it on, and look after the keys |
 | HTTPS required in production | CC6.7 | 8.24 | Encrypt volumes and the database at rest |
 
 Not covered by any feature: security training, supplier management, risk assessment, business continuity

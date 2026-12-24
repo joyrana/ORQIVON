@@ -59,12 +59,34 @@ def ready(db: DB) -> Any:
         checks["data_dir"] = "ok"
     except OSError as exc:
         checks["data_dir"] = f"not writable: {exc.strerror}"
+    checks["storage"] = _storage_state()
     workers = live_workers(db) if checks["database"] == "ok" else []
     checks["workers"] = len(workers)
     ok = all(checks[k] == "ok" for k in ("database", "schema", "data_dir"))
     return JSONResponse(
         {"status": "ready" if ok else "not_ready", "checks": checks}, status_code=200 if ok else 503
     )
+
+
+_storage_seen: tuple[float, str] = (0.0, "")
+
+
+def _storage_state() -> str:
+    """Whether object storage answers. Reported, not required: an outage there should not take every
+    API pod out of service. Asked at most once a minute."""
+    global _storage_seen
+    import time
+
+    from agentic_sdlc.core.storage import get_storage
+
+    if time.monotonic() - _storage_seen[0] > 60 or not _storage_seen[1]:
+        try:
+            get_storage().exists("0" * 64)
+            state = "ok"
+        except Exception as exc:
+            state = f"unreachable: {type(exc).__name__}"
+        _storage_seen = (time.monotonic(), state)
+    return _storage_seen[1]
 
 
 def _schema_state(db: Any) -> str:
