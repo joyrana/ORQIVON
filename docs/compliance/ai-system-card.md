@@ -33,8 +33,9 @@ Every result shows how it was made: by a model (and which one), by rules, or by 
 
 ## Known limits
 
-- **No model has been measured end to end.** The scores in the validation report come from rule-based
-  strategies and scripted samples. Run the evaluations with your model before you rely on it.
+- **Only small open models have been measured** ([results](../testing/model-results.md)). They missed 6% to 17%
+  of requirements and none finished a delivery without a person. The scores in the validation report come from
+  rule-based strategies and scripted samples. Measure your own model before you rely on it.
 - Agents can misread documents, miss requirements and write code that passes its tests but is wrong.
 - Extraction and the built-in language rules are designed for English.
 - Detection of instructions hidden in documents (prompt injection) is heuristic. The real protection is that

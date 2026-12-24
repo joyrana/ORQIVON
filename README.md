@@ -81,14 +81,15 @@ Compose stack:
 | 15 | Record everything in an immutable audit trail; production stays disabled by policy | Platform |
 
 > [!IMPORTANT]
-> **What is real and what is not.** No model ships with the product and the build environment has
-> no GPU, so **no real model inference runs in CI**. Connect any OpenAI-compatible endpoint (vLLM
-> serving Qwen, Azure OpenAI, OpenRouter...) and the agents use it; `agentic-sdlc models check`
-> verifies a deployment. In CI the model path runs end to end over real HTTP against a *scripted*
-> model server, which proves how the platform handles model output, not a model's quality. Without
-> a model, skills use deterministic rule-based strategies, and the sample repository's changes come
-> from a **scripted fixture**. Every result is labeled with what produced it. See the
-> [validation report](docs/validation-report.md) and [connecting models](docs/operations/models.md).
+> **What is real and what is not.** No model ships with the product. Connect any OpenAI-compatible
+> endpoint (vLLM serving Qwen, Azure OpenAI, OpenRouter...) and the agents use it; `agentic-sdlc models check`
+> verifies a deployment. **Small open models have been measured** on CI runners: they read requirements
+> well (83% to 94% found) but none finished a delivery without a person ([results](docs/testing/model-results.md)).
+> Larger models have not been measured. Pull requests are tested against a *scripted* model server, which
+> proves how the platform handles model output, not a model's quality. Without a model, skills use
+> deterministic rule-based strategies, and the sample repository's changes come from a **scripted fixture**.
+> Every result is labeled with what produced it. See the [validation report](docs/validation-report.md) and
+> [connecting models](docs/operations/models.md).
 
 ## Architecture
 

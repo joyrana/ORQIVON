@@ -296,7 +296,16 @@ def test_registry_loads_and_validates_manifests() -> None:
     assert reg.get("brd-analysis").version == "1.2.0"
 
 
-def test_every_model_skill_shows_the_model_why_its_answer_was_rejected(mock_env, doc_version) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize(
+    ("bad", "why"),
+    [
+        ('{"components": [{"name": "export"}]}', "components/0: 'file' is a required property"),
+        ("[]", "model output must be a JSON object"),
+    ],
+)
+def test_every_model_skill_shows_the_model_why_its_answer_was_rejected(
+    mock_env, doc_version, bad, why
+) -> None:  # type: ignore[no-untyped-def]
     """A real model stopped here: it was asked the same question again, and gave the same answer."""
     provider, models = mock_env
     models.get("mock-deterministic").tasks.append("architecture")
@@ -311,7 +320,8 @@ def test_every_model_skill_shows_the_model_why_its_answer_was_rejected(mock_env,
         "diagram_mermaid": "flowchart LR",
         "traceability": [{"requirement_key": "FR-001", "component": "export", "approach": "add"}],
     }
-    provider.script(json.dumps(good | {"components": [{"name": "export"}]}), json.dumps(good))
+    answer = json.loads(bad)
+    provider.script(json.dumps(good | answer) if answer else bad, json.dumps(good))
     repository = {k: [] for k in ("modules", "languages", "frameworks", "conventions")} | {
         "commit": "0" * 40,
         "file_count": 1,
@@ -327,7 +337,7 @@ def test_every_model_skill_shows_the_model_why_its_answer_was_rejected(mock_env,
     assert result.strategy == "llm" and result.attempts == 2
     first, second = (call.messages[1].content for call in provider.calls)
     assert "previous answer was rejected" not in first
-    assert "components/0: 'file' is a required property" in second
+    assert why in second
 
 
 def test_a_model_skill_must_define_the_fields_it_requires() -> None:
