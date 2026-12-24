@@ -5,10 +5,25 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
 Strategy = Literal["llm", "heuristic", "scripted"]
+
+
+def undefined_fields(schema: Any, path: str = "$") -> list[str]:
+    """Fields a JSON schema lists under `required` without describing them under `properties`."""
+    if isinstance(schema, list):
+        return [f for i, s in enumerate(schema) for f in undefined_fields(s, f"{path}[{i}]")]
+    if not isinstance(schema, dict):
+        return []
+    defined = schema.get("properties", {})
+    found = [f"{path}.{name}" for name in schema.get("required", []) if name not in defined]
+    for name, child in defined.items():
+        found += undefined_fields(child, f"{path}.{name}")
+    for word in ("items", "anyOf", "oneOf", "allOf"):
+        found += undefined_fields(schema.get(word), f"{path}.{word}")
+    return found
 
 
 class ModelRequirements(BaseModel):
@@ -82,6 +97,15 @@ class SkillManifest(BaseModel):
         if not SEMVER.match(v):
             raise ValueError("version must be semantic (MAJOR.MINOR.PATCH)")
         return v
+
+    @model_validator(mode="after")
+    def _output_is_describable(self) -> SkillManifest:
+        """A model server that enforces the schema can only write fields that it defines."""
+        if "llm" in self.strategies:
+            missing = undefined_fields(self.output_schema)
+            if missing:
+                raise ValueError(f"output_schema requires fields it does not define: {', '.join(missing)}")
+        return self
 
     @property
     def ref(self) -> str:

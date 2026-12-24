@@ -23,7 +23,7 @@ specialized agents with humans in charge of every consequential decision.**
 ![Tests](https://img.shields.io/badge/tests-pytest%20%C2%B7%20Vitest%20%C2%B7%20Playwright-6E9F18)
 ![Evals](https://img.shields.io/badge/evals-baseline%20gated-8A2BE2)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
-[![ADRs](https://img.shields.io/badge/ADRs-8-informational)](docs/decisions)
+[![ADRs](https://img.shields.io/badge/ADRs-9-informational)](docs/decisions)
 
 [Product demo](#product-demo) · [What works](#what-works-today) · [Architecture](#architecture) ·
 [Lifecycle](#delivery-lifecycle) · [Security](#security-model) · [Quick start](#quick-start) ·
@@ -81,14 +81,15 @@ Compose stack:
 | 15 | Record everything in an immutable audit trail; production stays disabled by policy | Platform |
 
 > [!IMPORTANT]
-> **What is real and what is not.** No model ships with the product and the build environment has
-> no GPU, so **no real model inference runs in CI**. Connect any OpenAI-compatible endpoint (vLLM
-> serving Qwen, Azure OpenAI, OpenRouter...) and the agents use it; `agentic-sdlc models check`
-> verifies a deployment. In CI the model path runs end to end over real HTTP against a *scripted*
-> model server, which proves how the platform handles model output, not a model's quality. Without
-> a model, skills use deterministic rule-based strategies, and the sample repository's changes come
-> from a **scripted fixture**. Every result is labeled with what produced it. See the
-> [validation report](docs/validation-report.md) and [connecting models](docs/operations/models.md).
+> **What is real and what is not.** No model ships with the product. Connect any OpenAI-compatible
+> endpoint (vLLM serving Qwen, Azure OpenAI, OpenRouter...) and the agents use it; `agentic-sdlc models check`
+> verifies a deployment. **Small open models have been measured** on CI runners: they read requirements
+> well (83% to 94% found) but none finished a delivery without a person ([results](docs/testing/model-results.md)).
+> Larger models have not been measured. Pull requests are tested against a *scripted* model server, which
+> proves how the platform handles model output, not a model's quality. Without a model, skills use
+> deterministic rule-based strategies, and the sample repository's changes come from a **scripted fixture**.
+> Every result is labeled with what produced it. See the [validation report](docs/validation-report.md) and
+> [connecting models](docs/operations/models.md).
 
 ## Architecture
 
@@ -305,7 +306,7 @@ flowchart LR
   S --> V["Evidence<br/>JUnit + hash-checked results"]
 ```
 
-The [threat model](docs/security/threat-model.md) covers 19 threats with their controls and
+The [threat model](docs/security/threat-model.md) covers 36 threats with their controls and
 verification status, plus the residual risks. Highlights:
 
 - Approvals are human-only, role-checked and bound to content hashes; production is disabled by default.
@@ -452,6 +453,9 @@ Current results are in the [validation report](docs/validation-report.md); the s
 | [0004](docs/decisions/0004-retrieval-without-pgvector.md) | Defer pgvector; structured locators and Postgres full-text search | Accepted |
 | [0005](docs/decisions/0005-namespace-sandbox.md) | Sandbox backends: Linux namespaces (verified) and Docker (deployments) | Accepted |
 | [0006](docs/decisions/0006-authentication.md) | Token authentication now, OIDC later; RBAC policy in the backend | Accepted |
+| [0007](docs/decisions/0007-knowledge-graph.md) | Knowledge graph on an SDLC ontology, with TrustGraph as an optional addition | Accepted |
+| [0008](docs/decisions/0008-domain-packs.md) | Domain packs: sourced industry knowledge for the BA agent | Accepted |
+| [0009](docs/decisions/0009-fully-open-source.md) | One open-source edition: no paid tier, licence keys or contributor licence agreement | Accepted |
 
 New decisions go in `docs/decisions/NNNN-title.md` with context, decision, consequences and status.
 
@@ -481,7 +485,7 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Administration pages, custom roles, and approvals by several people ([identity](docs/operations/identity.md#custom-roles-and-approval-rules))
 - [x] Files in S3 with encryption under Vault or AWS KMS ([storage](docs/operations/storage.md)); restore drills, load tests and service levels ([capacity](docs/operations/capacity.md))
 - [x] Idempotency keys, signed webhooks and a tamper-evident audit trail ([API policy](docs/api-policy.md))
-- [x] Isolated sandbox root (`pivot_root`); Docker backend with gVisor tested against a fake daemon
+- [x] Isolated sandbox root (`pivot_root`), run inside gVisor on a real Kubernetes cluster in CI; single sign-on, S3 and Vault tested against real servers ([what is checked](docs/validation-report.md#checked-against-the-real-thing))
 
 ## Repository layout
 
@@ -501,8 +505,10 @@ docs/                     plan, architecture, threat model, testing, ADRs, valid
 
 ## Contributing
 
-ORQIVON is open source and contributions are welcome: bug reports, docs, skills, domain packs,
-integrations and features. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+ORQIVON is open source, all of it: there is one edition, with no paid tier, licence keys or usage
+reporting to anyone ([ADR-0009](docs/decisions/0009-fully-open-source.md)). Bug reports, docs, skills,
+domain packs, translations, integrations and features are welcome. Start with
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [help wanted list](ROADMAP.md#help-wanted).
 
 - Discuss larger changes in an issue first; significant decisions get an [ADR](docs/decisions).
 - One pull request per change, never direct pushes to `main`, [Conventional Commits](https://www.conventionalcommits.org).
@@ -510,7 +516,7 @@ integrations and features. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 - `make check` and `make evals` must pass; baselines are raised in a reviewed change, never lowered to pass.
 - Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities privately
   ([SECURITY.md](SECURITY.md)). Help: [SUPPORT.md](SUPPORT.md). How decisions are made:
-  [GOVERNANCE.md](GOVERNANCE.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+  [GOVERNANCE.md](GOVERNANCE.md). Who maintains it: [MAINTAINERS.md](MAINTAINERS.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

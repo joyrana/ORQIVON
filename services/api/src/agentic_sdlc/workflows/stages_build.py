@@ -394,6 +394,12 @@ def qa_tests(state: DeliveryState) -> DeliveryState:
     return {"outcome": "ok"}
 
 
+def _unclaimed_failures(tr: TestRun, in_scope: set[str]) -> list[dict[str, Any]]:
+    """Failing tests that no criterion in scope answers for: existing tests, and acceptance tests for a
+    requirement that was missed in the documents."""
+    return [c for c in tr.cases if c["outcome"] != "passed" and not in_scope & set(c.get("criteria") or [])]
+
+
 @node("ba_verification")
 def ba_verification(state: DeliveryState) -> DeliveryState:
     with stage(state["run_id"], "ba_verification") as (db, run, budget):
@@ -445,7 +451,7 @@ def ba_verification(state: DeliveryState) -> DeliveryState:
                 VerificationResult.run_id == run.id, VerificationResult.attempt == attempt
             )
         ).all()
-        unmapped = [c for c in tr.cases if c["outcome"] != "passed" and not c.get("criteria")]
+        unmapped = _unclaimed_failures(tr, {c["key"] for c in criteria})
         failed = any(v.status == "failed" for v in verdicts) or bool(unmapped) or tr.status == "error"
         run.outcome = {
             **run.outcome,
@@ -488,7 +494,7 @@ def create_defects(state: DeliveryState) -> DeliveryState:
             }
             for v, c in verdicts
         ]
-        unmapped = [c for c in tr.cases if c["outcome"] != "passed" and not c.get("criteria")]
+        unmapped = _unclaimed_failures(tr, set(criteria))
         triage = SkillRuntime().execute(
             "bug-triage",
             {
@@ -500,12 +506,23 @@ def create_defects(state: DeliveryState) -> DeliveryState:
             },
             agent_ctx(db, run, "qa", "create_defects", budget),
         )
-        created = []
+        # What earlier attempts found with this suite. Defects from people and scanners are not judged here.
+        found = {
+            d.dedup_key: d
+            for d in db.scalars(select(Defect).where(Defect.run_id == run.id))
+            if d.dedup_key.startswith(("criterion:", "test:"))
+        }
+        remaining = 0
         for spec in triage.output["defects"]:
-            if db.scalar(
-                select(Defect).where(Defect.run_id == run.id, Defect.dedup_key == spec["dedup_key"])
-            ):
+            known = found.pop(spec["dedup_key"], None)
+            if known is not None:  # the repair did not work: the same defect, with today's evidence
+                known.status, known.fixed_in_attempt = "open", None
+                known.code_change_id, known.test_run_id = change.id, tr.id
+                known.reproduction_steps = spec["reproduction_steps"]
+                known.actual, known.evidence = spec["actual"], spec["evidence"]
+                remaining += 1
                 continue
+            remaining += 1
             crit = criteria.get(spec.get("criterion_key") or "")
             parent_id = uuid.UUID(crit["item_id"]) if crit else change.backlog_item_id
             parent = db.get(BacklogItem, parent_id)
@@ -557,7 +574,6 @@ def create_defects(state: DeliveryState) -> DeliveryState:
             )
             db.add(defect)
             db.flush()
-            created.append(defect)
             events.emit(
                 db,
                 type="defect.created",
@@ -566,6 +582,9 @@ def create_defects(state: DeliveryState) -> DeliveryState:
                 payload={"title": defect.title, "severity": defect.severity, "attempt": attempt},
                 artifact_refs=[{"type": "defect", "id": str(defect.id)}],
             )
+        for d in found.values():  # no longer failing; regression confirms it on the final commit
+            if d.status == "open":
+                d.status, d.fixed_in_attempt = "fixed", attempt
         repairs_used = attempt - 1
         limit = int(run.config["limits"]["max_repair_attempts"])
         if repairs_used >= limit:
@@ -573,7 +592,7 @@ def create_defects(state: DeliveryState) -> DeliveryState:
                 db,
                 run,
                 "create_defects",
-                f"repair limit reached ({limit} repair attempt(s)); {len(created)} defect(s) remain open",
+                f"repair limit reached ({limit} repair attempt(s)); {remaining} defect(s) remain open",
             )
             return {"halt": True}
         run.counters = {**run.counters, "attempt": attempt + 1, "repairs": repairs_used + 1}

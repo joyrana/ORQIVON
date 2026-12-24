@@ -202,6 +202,7 @@ def evidence_read(ctx: SkillContext, kind: str, record_id: str) -> dict[str, Any
             "totals": tr.totals,
             "cases": tr.cases,
             "commit": tr.commit,
+            "problems": (tr.sandbox or {}).get("problems", []),
         }
     if kind == "code_change":
         cc = ctx.db.get(CodeChange, uuid.UUID(record_id))

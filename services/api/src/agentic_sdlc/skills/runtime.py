@@ -243,6 +243,7 @@ class SkillRuntime:
                         budget=ctx.budget,
                         max_output_tokens=manifest.budgets.max_output_tokens,
                         timeout_s=float(timeout_s),
+                        feedback=prev_errors or [],
                     )
                     if entry
                     else None
@@ -290,7 +291,7 @@ class SkillRuntime:
                         break
                     # The retry shows the model these errors. The same errors twice means it can't fix them
                     # (deterministic at temperature 0), so another full model call is wasted time.
-                    errs = getattr(exc, "errors", None)
+                    errs = (exc.errors or [str(exc)]) if isinstance(exc, SkillOutputInvalid) else None
                     if errs and errs == prev_errors:
                         break
                     prev_errors = errs

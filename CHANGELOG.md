@@ -5,14 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-12-23
+## [0.2.0] - 2026-12-24
 
 The first published release.
 
-**Before you rely on it:** no AI model has been measured end to end yet, there has been no independent
-penetration test, and SAML, Kubernetes, gVisor and the work-tool connections have only been tested against
-stand-ins. TrustGraph is tested against 3.2.1, which its makers still mark as a development version. See the
-[AI system card](https://github.com/joyrana/ORQIVON/blob/main/docs/compliance/ai-system-card.md) and
+**Before you rely on it:** only small open models have been measured, and none finished a delivery without a
+person ([results](https://github.com/joyrana/ORQIVON/blob/main/docs/testing/model-results.md)). There has been no
+independent penetration test. Git hosts, deployment pipelines and the work-tool connections have only been
+tested against stand-ins. TrustGraph is tested against 3.2.1, which its makers still mark as a development
+version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/docs/compliance/ai-system-card.md) and
 [threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
 
 ### Added
@@ -65,6 +66,10 @@ stand-ins. TrustGraph is tested against 3.2.1, which its makers still mark as a 
 - `values-production.yaml` for the Helm chart, with generated code in gVisor.
 - Data processing agreement template.
 - Hourly hash-chained seals over the audit trail, and `agentic-sdlc audit-verify` to check them.
+- Measurements of real open models, for reading requirements and for a whole delivery, that anyone can repeat.
+- CI against real services: Keycloak (OpenID Connect and SAML), an S3 server, Vault, and the Helm chart on
+  Kubernetes with and without gVisor.
+- One fully open-source edition (ADR-0009), a maintainers file with a route to becoming one, and a help wanted list.
 
 ### Changed
 - Every install path (CI, `setup.sh`, `make setup`, container images) installs exactly what
@@ -78,6 +83,12 @@ stand-ins. TrustGraph is tested against 3.2.1, which its makers still mark as a 
 - Every read of a stored file checks that its content matches its hash.
 
 ### Fixed
+- The architecture step no longer requires fields its schema does not define, which stopped real models. A skill whose
+  schema does so no longer loads.
+- Every agent tells the model why its last answer was rejected, and Python that does not parse goes back to it.
+- When tests cannot start, the defect says why. A defect that survives a repair stays one record, and the
+  developer agent gets only what still fails.
+- A failing acceptance test for a requirement that was missed becomes a defect instead of "flaky tests".
 - Saving a project's limits erased its `model_privacy` setting, which could let a project restricted to
   self-hosted models use external ones.
 - The web image used an abandoned nginx build with known critical vulnerabilities; it now uses the

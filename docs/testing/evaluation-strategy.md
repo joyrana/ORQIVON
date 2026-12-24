@@ -46,7 +46,8 @@ never lowered to make a run pass.
 
 ## Model-backed evaluation
 
-Not available in this environment (no model endpoint). The datasets are model-agnostic; running
-them through the `llm` strategy and recording model, tokens and cost per case is the next step
-once an endpoint is configured. LLM-as-judge is not used; it would need human-calibrated rubrics
-first.
+`make evals-live MODEL=<model_id>` runs the requirements dataset through the `llm` strategy, and
+`scripts/measure_delivery.py` runs a whole sample delivery with the configured model. Both report and
+neither gates, because results depend on the model you deploy. [models.yml](../../.github/workflows/models.yml)
+does both for small open models: [results](model-results.md). LLM-as-judge is not used; it would need
+human-calibrated rubrics first.

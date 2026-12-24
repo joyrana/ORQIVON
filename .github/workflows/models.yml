@@ -1,0 +1,111 @@
+name: Measure models
+
+# Measures real open models on free runners (no GPU, no API key): how well they extract requirements,
+# and how far a whole delivery gets with the model doing the work. Slow, so it runs on request and when
+# the measurement itself changes. It reports; it does not gate. See docs/testing/model-results.md.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/models.yml
+      - evals/models.yaml
+      - scripts/measure_delivery.py
+      - scripts/serve-eval-model.sh
+      - skills/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  MODEL_REGISTRY_PATH: ${{ github.workspace }}/evals/models.yaml
+  MODEL_ENDPOINT_URL: http://localhost:11434/v1
+  APP_ENV: development
+
+jobs:
+  requirements:
+    name: Requirements (${{ matrix.model }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { model: qwen3-4b, serve: "qwen3:4b-instruct" }
+          - { model: qwen2.5-7b, serve: "qwen2.5:7b-instruct" }
+          - { model: qwen2.5-coder-7b, serve: "qwen2.5-coder:7b" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: scripts/sync-python.sh
+      - name: Serve the model
+        run: scripts/serve-eval-model.sh "${{ matrix.serve }}"
+      - name: Measure
+        run: make evals-live MODEL=${{ matrix.model }}
+      - name: Report
+        if: always()
+        run: |
+          docker logs ollama 2>&1 | tail -20
+          python3 -c "import json,glob; [print(json.dumps({'config': d['config'], 'metrics': d['suites'][0]['metrics'], 'cases': [c for c in d['suites'][0]['results'] if not c['ok']]}, indent=1)) for d in map(json.load, map(open, glob.glob('var/reports/evals-*.json')))]"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "requirements-${{ matrix.model }}", path: var/reports/ }
+
+  delivery:
+    name: Whole delivery (${{ matrix.model }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { model: qwen3-4b, serve: "qwen3:4b-instruct" }
+          - { model: qwen2.5-coder-7b, serve: "qwen2.5-coder:7b" }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sdlc, POSTGRES_PASSWORD: sdlc, POSTGRES_DB: sdlc }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sdlc" --health-interval 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc
+      DATA_DIR: /var/tmp/asw-models-data
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: |
+          scripts/sync-python.sh
+          sudo make sandbox-toolchain
+      - name: Serve the model
+        run: scripts/serve-eval-model.sh "${{ matrix.serve }}"
+      - name: Start API and worker (worker as root for the namespace sandbox)
+        run: |
+          mkdir -p var/logs
+          # Only the model being measured, so a skill cannot fall back to another one.
+          .venv/bin/python - "${{ matrix.model }}" > var/registry.yaml <<'PY'
+          import sys, yaml
+          d = yaml.safe_load(open("evals/models.yaml"))
+          d["models"] = [m for m in d["models"] if m["model_id"] == sys.argv[1]]
+          yaml.safe_dump(d, sys.stdout, sort_keys=False)
+          PY
+          export MODEL_REGISTRY_PATH=$PWD/var/registry.yaml
+          (cd services/api && ../../.venv/bin/alembic upgrade head)
+          .venv/bin/agentic-sdlc seed > /dev/null
+          nohup .venv/bin/agentic-sdlc api --port 8000 > var/logs/api.log 2>&1 &
+          sudo --preserve-env=DATABASE_URL,APP_ENV,DATA_DIR,PATH,MODEL_REGISTRY_PATH,MODEL_ENDPOINT_URL \
+            nohup .venv/bin/agentic-sdlc worker > var/logs/worker.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/v1/health && break; sleep 1; done
+      - run: python3 scripts/measure_delivery.py --report var/reports/delivery-${{ matrix.model }}.json --timeout 18000
+      - if: always()
+        run: tail -40 var/logs/worker.log
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "delivery-${{ matrix.model }}", path: "var/reports/\nvar/logs/" }

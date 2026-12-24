@@ -1,0 +1,22 @@
+# For scripts/kind-test.sh: one node, local images, development sign-ins. Not for real use.
+image:
+  api: { repository: orqivon-api, tag: kind }
+  worker: { repository: orqivon-worker, tag: kind }
+  web: { repository: orqivon-web, tag: kind }
+  pullPolicy: Never
+publicBaseUrl: http://localhost:18080
+webBaseUrl: http://localhost:18080
+appEnv: development
+env:
+  DEV_SEED_USERS: "true"
+api:
+  replicas: 1
+  pdb: { minAvailable: 0 }
+worker:
+  replicas: 1
+  resources: { requests: { cpu: 250m, memory: 512Mi } }
+persistence:
+  accessMode: ReadWriteOnce
+  size: 2Gi
+ingress:
+  enabled: false

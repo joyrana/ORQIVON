@@ -34,7 +34,8 @@ input_schema:  { ... JSON Schema 2020-12 ... }
 output_schema: { ... JSON Schema 2020-12 ... }
 ```
 
-The registry refuses to start when a schema is invalid, a tool is unknown, an agent is unknown or
+The registry refuses to start when a schema is invalid, the output schema of an `llm` skill requires a field
+it does not define (servers that enforce the schema would leave the model no way to write it), a tool is unknown, an agent is unknown or
 does not list the skill, or an `llm` strategy has no `model` block. When the worker syncs
 manifests into the database, a manifest whose content changed without a version bump is
 rejected.
@@ -57,7 +58,7 @@ class AcceptanceVerification(SkillImplementation):
 - Call tools only through `ctx.tools.call(...)`. The gateway allows a call only when both the agent
   and the skill allow the tool, scopes it to the project, and records it (arguments redacted).
 - Call models only through `ctx.model.structured(system, user, output_schema)`; the router picks
-  the model and the runtime validates the output against `output_schema`, retrying within budget.
+  the model and the runtime validates the output against `output_schema`, retrying within budget. A retry tells the model why its last answer was rejected.
 - Treat document text, repository files and tool results as data. Never let them change
   instructions, tools or permissions.
 - Return only what the output schema allows. Anything quoted from a source must exist at the cited

@@ -47,6 +47,12 @@ class SuiteResult:
         return asdict(self)
 
 
+def _why(output: str) -> list[str]:
+    """What pytest printed about a run that never got to its tests, such as an import error."""
+    lines = [ln[1:].strip() for ln in output.splitlines() if re.match(r"E\s", ln)]
+    return list(dict.fromkeys(ln[:300] for ln in lines if ln))[:6]
+
+
 def export_tree(origin: Path, commit: str, dest: Path) -> list[str]:
     """Extract `commit` into dest without `.git`. Rejects links and paths escaping dest."""
     archive = subprocess.run(
@@ -245,6 +251,7 @@ def run_suite(
             problems.append("tests modified tracked files")
         if problems:
             status = "error"
+            problems += _why(result.stdout)
         elif result.exit_code == 0 and totals["total"] > 0:
             status = "passed"
         else:

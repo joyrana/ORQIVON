@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from agentic_sdlc.core.db import session_scope
@@ -29,6 +31,7 @@ from agentic_sdlc.orm import (
     User,
 )
 from agentic_sdlc.skills.base import BudgetTracker, ExecutionContext, Limits, SkillError
+from agentic_sdlc.skills.manifest import SkillManifest
 from agentic_sdlc.skills.registry import get_skill_registry
 from agentic_sdlc.skills.runtime import SkillRuntime
 
@@ -291,3 +294,54 @@ def test_registry_loads_and_validates_manifests() -> None:
     assert {"brd-analysis", "transcript-analysis"} <= set(reg.manifests)
     assert [m.id for m in reg.discover(document_kind="transcript")] == ["transcript-analysis"]
     assert reg.get("brd-analysis").version == "1.2.0"
+
+
+@pytest.mark.parametrize(
+    ("bad", "why"),
+    [
+        ('{"components": [{"name": "export"}]}', "components/0: 'file' is a required property"),
+        ("[]", "model output must be a JSON object"),
+    ],
+)
+def test_every_model_skill_shows_the_model_why_its_answer_was_rejected(
+    mock_env, doc_version, bad, why
+) -> None:  # type: ignore[no-untyped-def]
+    """A real model stopped here: it was asked the same question again, and gave the same answer."""
+    provider, models = mock_env
+    models.get("mock-deterministic").tasks.append("architecture")
+    required = get_skill_registry().get("architecture-design").output_schema["required"]
+    good: dict[str, Any] = {name: [] for name in required} | {
+        "title": "Export",
+        "context": "",
+        "options": [{"name": "A", "summary": "", "pros": [], "cons": [], "risks": [], "files": ["app.py"]}],
+        "recommended_option": "A",
+        "decision_rationale": "",
+        "components": [{"name": "export", "file": "app.py", "change": "add"}],
+        "diagram_mermaid": "flowchart LR",
+        "traceability": [{"requirement_key": "FR-001", "component": "export", "approach": "add"}],
+    }
+    answer = json.loads(bad)
+    provider.script(json.dumps(good | answer) if answer else bad, json.dumps(good))
+    repository = {k: [] for k in ("modules", "languages", "frameworks", "conventions")} | {
+        "commit": "0" * 40,
+        "file_count": 1,
+    }
+    requirement = {"key": "FR-001", "kind": "functional", "title": "Export", "statement": "Export tasks."}
+    with session_scope() as db:
+        ctx = ExecutionContext(db=db, project_id=doc_version[0], agent="architect", model_registry=models)
+        result = SkillRuntime(models=models).execute(
+            "architecture-design",
+            {"scope_title": "Export", "repository": repository, "requirements": [requirement]},
+            ctx,
+        )
+    assert result.strategy == "llm" and result.attempts == 2
+    first, second = (call.messages[1].content for call in provider.calls)
+    assert "previous answer was rejected" not in first
+    assert why in second
+
+
+def test_a_model_skill_must_define_the_fields_it_requires() -> None:
+    manifest = get_skill_registry().get("architecture-design").model_dump()
+    del manifest["output_schema"]["properties"]["traceability"]["items"]["properties"]["approach"]
+    with pytest.raises(ValidationError, match=r"does not define: \$\.traceability\.items\.approach"):
+        SkillManifest.model_validate(manifest)
