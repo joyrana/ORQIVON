@@ -55,3 +55,19 @@ class ProjectRepository(IdMixin, TimestampMixin, Base):
     # of the platform-managed mirror agents work from.
     connection: Mapped[str | None] = mapped_column(String(63))
     sync_status: Mapped[dict[str, Any]] = mapped_column(default=dict)
+
+
+class RepositoryBranch(IdMixin, TimestampMixin, Base):
+    """An agent's branch, as a git bundle in object storage, when servers share no disk
+    (DATA_DIR_SHARED=false). It holds only what the remote does not have: the commits after `base`."""
+
+    __tablename__ = "repository_branches"
+    __table_args__ = (UniqueConstraint("repository_id", "branch"),)
+
+    repository_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("project_repositories.id", ondelete="CASCADE")
+    )
+    branch: Mapped[str] = mapped_column(String(200))
+    head: Mapped[str] = mapped_column(String(64))
+    base: Mapped[str | None] = mapped_column(String(64))  # None: the whole history (sample repositories)
+    bundle_key: Mapped[str] = mapped_column(String(64))

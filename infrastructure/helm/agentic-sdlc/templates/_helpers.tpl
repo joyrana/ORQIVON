@@ -49,6 +49,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ printf "[%q]" .Values.webBaseUrl | quote }}
 - name: DATA_DIR
   value: /data
+{{- if and (not .Values.persistence.enabled) (eq (default "local" .Values.env.STORAGE_BACKEND) "s3") }}
+- name: DATA_DIR_SHARED
+  value: "false"
+{{- end }}
 - name: HOME
   value: /tmp
 {{- if .Values.config.identity }}
@@ -143,8 +147,11 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if and .Values.persistence.enabled (eq .Values.persistence.accessMode "ReadWriteOnce") (gt (int $replicas) 2) -}}
 {{- fail "persistence.accessMode ReadWriteOnce cannot be shared by several API and worker pods: use ReadWriteMany storage, or run one API and one worker on the same node" -}}
 {{- end -}}
-{{- if and (not .Values.persistence.enabled) (gt (int $replicas) 2) -}}
-{{- fail "persistence.enabled=false gives each pod its own /data: uploads and repository mirrors would not be shared. Enable persistence for more than one API or worker replica" -}}
+{{- if and (not .Values.persistence.enabled) (ne (default "local" .Values.env.STORAGE_BACKEND) "s3") -}}
+{{- fail "persistence.enabled=false gives each pod its own /data, so files must go to object storage: set env.STORAGE_BACKEND=s3 and its settings, or enable persistence" -}}
+{{- end -}}
+{{- if and (not .Values.persistence.enabled) .Values.advisories.enabled -}}
+{{- fail "advisories.enabled needs persistence.enabled=true: the refreshed mirror is read from the shared /data" -}}
 {{- end -}}
 {{- if not (has .Values.worker.sandboxBackend (list "namespace" "docker")) -}}
 {{- fail "worker.sandboxBackend must be namespace or docker" -}}

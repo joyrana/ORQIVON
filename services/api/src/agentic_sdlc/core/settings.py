@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     fixtures_dir: Path = REPO_ROOT / "samples"
     model_registry_path: Path = Path(__file__).resolve().parents[1] / "config" / "models.yaml"
 
+    # Whether every API and worker process sees the same data_dir. If not (each pod has its own), it holds
+    # only copies: files must be in S3, and unpushed agent branches go there too (projects.repositories).
+    data_dir_shared: bool = True
     # Where uploads and release artifacts are kept (core.storage): a directory under data_dir, or an
     # S3-compatible bucket. AWS credentials come from the standard chain, not from settings.
     storage_backend: Literal["local", "s3"] = "local"
@@ -251,6 +254,8 @@ class Settings(BaseSettings):
                     raise ValueError(f"{name} must be empty when APP_ENV=production")
         from urllib.parse import urlparse
 
+        if not self.data_dir_shared and self.storage_backend != "s3":
+            raise ValueError("DATA_DIR_SHARED=false needs STORAGE_BACKEND=s3")
         if self.storage_backend == "s3" and not self.storage_s3_bucket:
             raise ValueError("storage_s3_bucket is required when STORAGE_BACKEND=s3")
         if self.app_env == "production":

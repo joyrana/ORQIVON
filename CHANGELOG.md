@@ -17,6 +17,8 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 [threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
 
 ### Added
+- Several API and worker servers without a shared disk (`DATA_DIR_SHARED=false`): files and unpushed agent work go
+  to S3, and each server keeps copies it can rebuild.
 - Knowledge graph on an SDLC ontology: traceability, impact and gap queries, with optional
   [TrustGraph](https://trustgraph.ai) for questions in plain language.
 - Domain packs that give the business analyst agent reference knowledge, starting with equities.

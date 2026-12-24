@@ -40,7 +40,7 @@ from agentic_sdlc.orm import (
     backlog_item_criteria,
     backlog_item_requirements,
 )
-from agentic_sdlc.projects.repositories import local_origin
+from agentic_sdlc.projects.repositories import local_origin, save_branch
 from agentic_sdlc.skills.runtime import SkillRuntime
 from agentic_sdlc.workflows.delivery import DeliveryState, Escalate, agent_ctx, escalate_now, node, stage
 
@@ -237,6 +237,7 @@ def implement(state: DeliveryState) -> DeliveryState:
                 f"Produced by: developer agent, {result.strategy} strategy",
             )
             wsmod.push_branch(ws, branch)
+            save_branch(db, repo, origin, branch, run.outcome["base_commit"])
         finally:
             ws.cleanup()
         change.head_commit = head

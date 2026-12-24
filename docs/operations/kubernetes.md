@@ -18,7 +18,8 @@ One installation serves one customer. It runs three workloads plus a migration h
   heartbeats there, so every replica shares them. Back it up with point-in-time recovery.
 - A `ReadWriteMany` volume for `/data` when you run more than one API or worker pod: uploaded
   documents, local repositories, repository mirrors and release artifacts (EFS, Azure Files,
-  Filestore, NFS). The chart refuses `ReadWriteOnce` with more than one pod in total.
+  Filestore, NFS). The chart refuses `ReadWriteOnce` with more than one pod in total. Or no volume at
+  all, with files in S3 ([running without a shared disk](storage.md#running-without-a-shared-disk)).
 - An ingress controller with TLS. The chart routes `/api` and `/scim` to the API and `/` to the
   web app, and raises the read timeout for server-sent events.
 - Container images built from `infrastructure/docker/` and pushed to your registry.

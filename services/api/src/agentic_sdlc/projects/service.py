@@ -311,6 +311,11 @@ def add_repository(
     except IntegrityError as exc:
         db.rollback()
         raise Conflict("repository name already used in this project") from exc
+    if kind == "fixture":
+        from agentic_sdlc.projects.repositories import save_branch
+
+        # The copy just made is this repository's only origin, so all of it is kept.
+        save_branch(db, repo, Path(stored), "main", None)
     audit.record(
         db,
         action="repository.registered",
