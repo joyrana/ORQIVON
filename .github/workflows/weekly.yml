@@ -1,0 +1,96 @@
+name: Weekly checks
+
+# Slow checks, and checks of things that change without a commit: a real TrustGraph, how fast the API is
+# under load, and whether domain packs are recent and their sources still exist.
+on:
+  schedule:
+    - cron: "41 3 * * 2"
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/weekly.yml
+      - infrastructure/trustgraph/**
+      - scripts/trustgraph-test.sh
+      - scripts/loadtest.py
+      - services/api/src/agentic_sdlc/knowledge/trustgraph.py
+      - services/api/tests/live/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  trustgraph:
+    name: TrustGraph integration (live)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sdlc, POSTGRES_PASSWORD: sdlc, POSTGRES_DB: sdlc_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sdlc" --health-interval 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc_test
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Free disk space for the images
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - run: scripts/sync-python.sh dev
+      - run: scripts/trustgraph-test.sh
+
+  load:
+    name: Load test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sdlc, POSTGRES_PASSWORD: sdlc, POSTGRES_DB: sdlc }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sdlc" --health-interval 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc
+      APP_ENV: development
+      DATA_DIR: /tmp/asw-load
+      RATE_LIMIT_PER_MINUTE: "1000000"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: scripts/sync-python.sh
+      - name: Start
+        run: |
+          (cd services/api && ../../.venv/bin/alembic upgrade head)
+          .venv/bin/agentic-sdlc seed > /dev/null
+          nohup .venv/bin/agentic-sdlc api --port 8000 > api.log 2>&1 &
+          nohup .venv/bin/agentic-sdlc worker > worker.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/v1/health && break; sleep 1; done
+      # Limits are looser than what a quiet machine reaches: shared runners vary.
+      - run: .venv/bin/python scripts/loadtest.py --users 30 --seconds 60 --documents 30 --max-p95-ms 1000 --min-documents-per-minute 60
+      - if: failure()
+        run: tail -50 api.log worker.log
+
+  domain-packs:
+    name: Domain packs are recent
+    runs-on: ubuntu-24.04
+    # Sources can vanish and packs age without anyone changing the code, so this does not hold up a push.
+    if: github.event_name != 'push'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: scripts/sync-python.sh
+      - run: .venv/bin/python scripts/check_domain_packs.py

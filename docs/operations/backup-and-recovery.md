@@ -28,8 +28,19 @@ a storage snapshot policy, or `rclone` to object storage with versioning and obj
 backup on the same storage as the data does not survive losing that storage. Encrypt at rest
 on that storage; the archive holds everything, including the audit log.
 
-For a smaller RPO, also use your database's point-in-time recovery and snapshot the `/data`
-volume on the same schedule.
+### Losing minutes instead of a day
+
+A nightly backup can lose a day of work. For production, use point-in-time recovery as the main protection and
+keep the nightly archive as a second, independent copy:
+
+1. **Database.** Managed services (RDS, Cloud SQL, Azure Database) have it as a setting: turn it on and keep
+   at least 7 days. If you run PostgreSQL yourself, archive the write-ahead log continuously with
+   [pgBackRest](https://pgbackrest.org/) or [CloudNativePG](https://cloudnative-pg.io/), to storage outside
+   the cluster.
+2. **Files.** Keep them in S3 with versioning on ([storage](storage.md)). On a volume, snapshot it hourly.
+3. **To recover**, restore the database to the moment you want first, then the files as of that moment or
+   later. Files are never changed, only added, and one that nothing refers to any more is kept for a day, so
+   files that are slightly too new do no harm.
 
 Files kept in S3 are not in the archive; protect the bucket itself
 ([storage](storage.md)). If files are encrypted, a backup is useless without the master key: keep that
@@ -63,7 +74,19 @@ Restore into a **fresh** installation (new database, empty `/data`) whenever you
 
 ## Disaster recovery drill
 
-Run this at least every quarter, and after any change to storage or the database:
+**Automatically, every week.** With `backup.drill.enabled: true` a job restores the newest backup into a
+scratch database, checks the audit trail's seals and every stored file against its hash, prints how long it
+took and what it found, and fails if anything is wrong or the backup is older than a day. Create an empty
+database for it and put its URL in the secret as `RESTORE_DRILL_DATABASE_URL`. By hand:
+
+```bash
+RESTORE_DRILL_DATABASE_URL=postgresql+psycopg://...  agentic-sdlc restore-drill /backups --max-age-hours 26
+```
+
+It never touches the live installation: a database it did not create the content of is refused. It does not
+prove that a whole new environment works, so do that by hand as well.
+
+**By hand**, at least every quarter, and after any change to storage or the database:
 
 1. Take a backup in production and copy it to the recovery environment.
 2. Restore it into a fresh namespace or cluster as above.

@@ -23,6 +23,24 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: More than 2% of API requests are failing with a server error.
+      # Service levels (docs/operations/capacity.md): 99.9% of requests without a 5xx over 30 days. Burning
+      # 14 times too fast uses 2% of the month's allowance in an hour.
+      - alert: AswErrorBudgetBurn
+        expr: |
+          (sum(rate(asw_http_requests_total{status=~"5.."}[1h])) / clamp_min(sum(rate(asw_http_requests_total[1h])), 0.01) > 0.0144)
+          and
+          (sum(rate(asw_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(asw_http_requests_total[5m])), 0.01) > 0.0144)
+        labels: { severity: critical }
+        annotations:
+          summary: API errors are using up the monthly allowance 14 times too fast.
+      - alert: AswApiSlow
+        expr: |
+          sum(rate(asw_http_request_duration_seconds_bucket{le="1.0"}[15m]))
+            / clamp_min(sum(rate(asw_http_request_duration_seconds_count[15m])), 0.01) < 0.95
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Fewer than 95% of API requests were answered within a second.
       - alert: AswApprovalsWaiting
         expr: max(asw_approvals_pending) > 20
         for: 4h

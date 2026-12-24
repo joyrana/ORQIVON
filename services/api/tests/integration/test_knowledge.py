@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
@@ -295,12 +296,17 @@ def test_manual_sync_is_queued_and_audited(client: TestClient, records, monkeypa
 
 
 class FakeTrustGraph:
+    """Collections, the bulk-import WebSockets and the few queries we use. The real one is tested in
+    tests/live."""
+
     def __init__(self) -> None:
         self.collections: set[str] = set()
-        self.cores: dict[str, dict[str, Any]] = {}
-        self.loaded: dict[str, str] = {}
+        self.stored: dict[str, list[dict[str, Any]]] = {}
+        self.embedded: dict[str, int] = {}
         self.fail_on: str | None = None
+        self.lose: int = 0  # triples that never arrive
         self.calls: list[str] = []
+        self.addresses: list[str] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         body = json.loads(req.content)
@@ -312,37 +318,48 @@ class FakeTrustGraph:
             self.collections.add(body["collection"])
         elif op == "delete-collection":
             self.collections.discard(body["collection"])
-        elif op == "put-kg-core":
-            self.cores[body["id"]] = body
-        elif op == "load-kg-core":
-            if body["id"] not in self.cores:
-                return httpx.Response(200, json={"error": {"message": "no such core"}})
-            self.loaded[body["id"]] = body["collection"]
-        elif op == "unload-kg-core":
-            self.loaded.pop(body["id"], None)
-        elif op == "delete-kg-core":
-            self.cores.pop(body["id"], None)
+            self.stored.pop(body["collection"], None)
         elif op == "embeddings":
             return httpx.Response(200, json={"vectors": [[[0.0, 1.0]] for _ in body["texts"]]})
         elif op == "graph-rag":
             return httpx.Response(200, json={"response": f"answer from {body['collection']}"})
+        elif op == "sparql":
+            n = min(self.triples(body["collection"]) - self.lose, body["limit"])
+            return httpx.Response(
+                200, json={"query-type": "select", "bindings": [{"values": [{"t": "l", "v": str(n)}]}]}
+            )
         return httpx.Response(200, json={})
 
+    @contextmanager
+    def connect(self, url: str, **_: Any) -> Iterator[FakeTrustGraph]:
+        self.addresses.append(url)
+        self.importing = url.split("/import/")[1].split("?")[0]
+        self.calls.append(f"import {self.importing}")
+        if self.fail_on == f"import {self.importing}":
+            raise ConnectionRefusedError(url)
+        yield self
+
+    def send(self, message: str) -> None:
+        body = json.loads(message)
+        collection = body["metadata"]["collection"]
+        if self.importing == "triples":
+            known = self.stored.setdefault(collection, [])
+            known += [t for t in body["triples"] if t not in known]
+        else:
+            self.embedded[collection] = self.embedded.get(collection, 0) + len(body["entities"])
+
     def triples(self, collection: str) -> int:
-        return sum(
-            len(c["triples"]["triples"])
-            for cid, c in self.cores.items()
-            if self.loaded.get(cid) == collection
-        )
+        return len(self.stored.get(collection, []))
 
 
 @pytest.fixture
 def tg(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[FakeTrustGraph, TrustGraphClient]]:
     monkeypatch.setattr(get_settings(), "knowledge_backend", "trustgraph")
-    monkeypatch.setattr(get_settings(), "knowledge_core_batch_triples", 100)
+    monkeypatch.setattr(get_settings(), "knowledge_batch_triples", 100)
     monkeypatch.setattr(trustgraph.time, "sleep", lambda s: None)
     trustgraph.reset_breakers()
     fake = FakeTrustGraph()
+    monkeypatch.setattr(trustgraph, "connect", fake.connect)
     client = TrustGraphClient(get_settings(), transport=httpx.MockTransport(fake))
     yield fake, client
     client.close()
@@ -353,10 +370,10 @@ def test_sync_pushes_versioned_collection_skips_unchanged_and_retires_old(tg, re
     fake, client = tg
     pid = records["pid"]
     first = service.sync_project(pid, client=client)
-    assert first["status"] == "synced" and first["cores"] >= 2  # batched at 100 triples
+    assert first["status"] == "synced"
     coll1 = first["collection"]
     assert fake.triples(coll1) == first["triples"]
-    assert "embeddings" in fake.calls
+    assert fake.embedded[coll1] > 0
 
     assert service.sync_project(pid, client=client)["status"] == "unchanged"
 
@@ -377,7 +394,7 @@ def test_failed_push_keeps_the_previous_graph_and_records_the_error(tg, records)
     good = service.sync_project(pid, client=client)["collection"]
     with session_scope() as db:
         db.get(Requirement, records["req"]).statement = "changed"  # type: ignore[union-attr]
-    fake.fail_on = "load-kg-core"
+    fake.fail_on = "import triples"
     with pytest.raises(TrustGraphError) as exc:
         service.sync_project(pid, client=client)
     assert exc.value.retryable
@@ -388,6 +405,29 @@ def test_failed_push_keeps_the_previous_graph_and_records_the_error(tg, records)
     assert len(fake.collections) == 1  # the half-written collection was cleaned up
     fake.fail_on = None
     assert service.sync_project(pid, client=client)["status"] == "synced"
+
+
+def test_a_graph_that_does_not_arrive_in_full_is_never_used(tg, records, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    fake, client = tg
+    pid = records["pid"]
+    good = service.sync_project(pid, client=client)["collection"]
+    with session_scope() as db:
+        db.get(Requirement, records["req"]).statement = "changed again"  # type: ignore[union-attr]
+    monkeypatch.setattr(get_settings(), "knowledge_import_timeout_s", 0.001)
+    fake.lose = 1
+    with pytest.raises(TrustGraphError, match="arrived in time") as exc:
+        service.sync_project(pid, client=client)
+    assert exc.value.retryable and fake.collections == {good}
+
+
+def test_a_failed_forced_sync_keeps_the_graph_in_use(tg, records) -> None:  # type: ignore[no-untyped-def]
+    fake, client = tg
+    pid = records["pid"]
+    good = service.sync_project(pid, client=client)["collection"]
+    fake.fail_on = "import triples"
+    with pytest.raises(TrustGraphError):
+        service.sync_project(pid, force=True, client=client)
+    assert fake.collections == {good} and fake.triples(good) > 0
 
 
 def test_events_queue_one_debounced_sync_job(tg, records) -> None:  # type: ignore[no-untyped-def]

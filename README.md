@@ -464,7 +464,7 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Release gate "request changes" becomes a defect for the Developer agent; a new candidate returns to the gate
 - [x] Model-backed coding and QA test generation on any repository; multiple model endpoints; live model check
 - [x] Model-backed requirement extraction measured by the evaluation harness (`make evals-live`)
-- [x] Single sign-on with any OIDC provider, roles from directory groups, SCIM provisioning ([identity](docs/operations/identity.md))
+- [x] Single sign-on with OpenID Connect or SAML, roles from directory groups, SCIM provisioning ([identity](docs/operations/identity.md))
 - [x] Remote repositories on GitHub, GitLab, Bitbucket and Azure DevOps: verified changes become pull requests, and release waits for the host's CI ([git hosting](docs/operations/git-hosting.md))
 - [x] Tests in Go and Node.js run in the sandbox; Jest, Vitest, Maven, Gradle and .NET reports parsed ([testing](docs/operations/testing.md))
 - [x] Self-hosted on Kubernetes: Helm chart, readiness, Prometheus metrics, OTLP traces, shared rate limits, checksummed backup and restore ([Kubernetes](docs/operations/kubernetes.md), [backup and recovery](docs/operations/backup-and-recovery.md))
@@ -478,6 +478,9 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Data retention, project deletion with a grace period, export and erasure of a person's data, and audit export for a SIEM ([data lifecycle](docs/operations/data-lifecycle.md))
 - [x] Knowledge graph on an SDLC ontology: trace any artifact to its sources, see everything a change would touch, find coverage gaps; optional TrustGraph sync for GraphRAG answers and SPARQL ([knowledge graph](docs/operations/knowledge-graph.md))
 - [x] Domain packs: a cash-equities pack (terminology, analyst checklists, sourced US/EU/UK/India market rules) that guides the BA agent's questions and answers domain questions through TrustGraph ([domain packs](docs/operations/knowledge-graph.md#domain-packs-industry-knowledge-for-the-ba-agent))
+- [x] Administration pages, custom roles, and approvals by several people ([identity](docs/operations/identity.md#custom-roles-and-approval-rules))
+- [x] Files in S3 with encryption under Vault or AWS KMS ([storage](docs/operations/storage.md)); restore drills, load tests and service levels ([capacity](docs/operations/capacity.md))
+- [x] Idempotency keys, signed webhooks and a tamper-evident audit trail ([API policy](docs/api-policy.md))
 - [x] Isolated sandbox root (`pivot_root`); Docker backend with gVisor tested against a fake daemon
 
 ## Repository layout

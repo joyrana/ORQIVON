@@ -35,8 +35,8 @@ policy allows.
    Graph-relevant events queue a `knowledge.sync` job in the same transaction (so a rolled-back
    change never syncs), coalesced per project per debounce window. The job rebuilds the graph,
    skips it if the hash is unchanged, and otherwise writes it to a **new versioned collection**
-   (`<prefix>-<project>-<hash>`) as knowledge cores, with entity embeddings from TrustGraph's own
-   embeddings service. Only after every core loads does the state row flip to the new collection;
+   (`<prefix>-<project>-<hash>`) through the flow's bulk import, with entity embeddings from TrustGraph's
+   own embeddings service. Only when every triple has arrived does the state row flip to the new collection;
    the previous one is then removed. Readers always use the active collection, so they never see
    a half-written graph. A slower, older build cannot replace a newer one (`source_seq` guard).
 5. **Resilience**: timeouts on every call; retries with backoff and jitter for transport errors,
@@ -56,9 +56,9 @@ policy allows.
   incremental sync can replace it later without changing readers.
 - Local queries rebuild the projection per request. If that becomes slow for very large projects,
   cache it keyed on the latest event `seq`.
-- The TrustGraph client is written against trustgraph-base 3.1 wire formats. TrustGraph's API is
-  young; the contract is pinned by `tests/unit/test_trustgraph_client.py` and must be re-checked
-  against a live TrustGraph when upgrading it.
+- The TrustGraph client is tested weekly against a real TrustGraph 3.2 (`scripts/trustgraph-test.sh`). The
+  first such run, in December 2026, showed that knowledge cores, which this decision first used to write
+  graphs, cannot be written in any 3.x release up to 3.2.2; graphs now go through the bulk import.
 - Loading the ontology into TrustGraph (for ontology-guided extraction from customer documents)
   is a manual step through TrustGraph's ontology editor for now; ORQIVON serves the file at
   `GET /api/v1/knowledge/ontology` and `agentic-sdlc knowledge ontology`.

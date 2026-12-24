@@ -125,3 +125,39 @@ def test_password_is_not_on_the_command_line() -> None:
     assert "s3cret" not in " ".join(pq.args)
     assert pq.env["PGPASSWORD"] == "s3cret" and pq.env["PGSSLMODE"] == "require"
     assert pq.args == ["--dbname", "asw", "--host", "db.internal", "--port", "6543", "--username", "svc"]
+
+
+def test_restore_drill_checks_what_came_back_and_cleans_up(
+    client: TestClient, project: dict, tmp_path: Path, fresh_db: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from agentic_sdlc.audit import seals
+    from agentic_sdlc.cli import main
+    from agentic_sdlc.ops import drill
+
+    seals.seal()
+    out = tmp_path / "out"
+    archive = create_backup(out)
+    result = drill.run(drill.newest(out), fresh_db)
+    # Other tests leave rows whose files live elsewhere, so only the rest has to be clean.
+    assert [p for p in result["problems"] if not p.startswith("file ")] == []
+    assert result["rows"]["projects"] >= 1 and result["audit_events_verified"] >= 1
+    assert result["backup"] == archive.name
+    assert set(_counts(fresh_db)) == {drill.MARKER}  # emptied, and usable again
+    drill.run(archive, fresh_db)
+
+    # Never the live database, however the job is configured.
+    with pytest.raises(BackupError, match="not empty"):
+        drill.run(archive, get_settings().database_url)
+    assert client.get(f"/api/v1/projects/{project['id']}", headers=H("owner")).status_code == 200
+    assert main(["restore-drill", str(tmp_path / "out"), "--database-url-env", "UNSET_NAME"]) == 2
+
+
+def test_restore_drill_notices_an_old_backup(
+    client: TestClient, project: dict, tmp_path: Path, fresh_db: str
+) -> None:
+    from datetime import timedelta
+
+    from agentic_sdlc.ops import drill
+
+    result = drill.run(create_backup(tmp_path / "out"), fresh_db, max_age=timedelta(seconds=0))
+    assert not result["ok"] and any("hours old" in p for p in result["problems"])

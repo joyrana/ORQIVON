@@ -64,6 +64,7 @@ class DomainPack(BaseModel):
     description: str
     version: str
     as_of: str
+    stale: bool = Field(description="Not checked for longer than KNOWLEDGE_DOMAIN_STALE_DAYS")
     concepts: int
     facts: int
 

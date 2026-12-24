@@ -5,7 +5,41 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+The first published release.
+
+**Before you rely on it:** no AI model has been measured end to end yet, there has been no independent
+penetration test, and SAML, Kubernetes, gVisor and the work-tool connections have only been tested against
+stand-ins. TrustGraph is tested against 3.2.1, which its makers still mark as a development version. See the
+[AI system card](https://github.com/joyrana/ORQIVON/blob/main/docs/compliance/ai-system-card.md) and
+[threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
+
 ### Added
+- Knowledge graph on an SDLC ontology: traceability, impact and gap queries, with optional
+  [TrustGraph](https://trustgraph.ai) for questions in plain language.
+- Domain packs that give the business analyst agent reference knowledge, starting with equities.
+- Open-source project files: contributing guide with DCO sign-off, code of conduct, security
+  policy, support, governance and trademark notes, issue and pull request templates, CODEOWNERS
+  and Dependabot.
+- Release workflow: tagging `vX.Y.Z` publishes signed container images and the Helm chart to GitHub
+  Container Registry and creates a GitHub release.
+- DCO check on pull requests.
+- Compliance pack (data flows, control mapping, AI system card), API versioning policy, roadmap, and a guide for
+  rotating secrets.
+- Monthly model budgets for a project (Settings) and the whole workspace (`MAX_COST_USD_PER_MONTH`).
+- Helm: optional autoscaling for the API and web, disruption budgets for workers and web, and a Grafana
+  dashboard.
+- Database connection pool settings (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT_S`,
+  `DB_POOL_RECYCLE_S`).
+- API tokens people create themselves: read-only or read and write, optionally for one project, always
+  expiring. `create-token` issues one on the server for a first administrator or break-glass access.
+- Approval gates can require a recent second factor (`APPROVAL_MFA_GATES`), verified by the identity
+  provider.
+- Data lifecycle: retention settings, project deletion with a grace period, `export-user` and
+  `erase-user` commands, and workspace-wide audit export (`GET /api/v1/audit/export`).
+- Security workflow: CodeQL, gitleaks over the full history, image vulnerability scans and OpenSSF
+  Scorecard.
 - S3-compatible storage for uploads and release artifacts (`STORAGE_BACKEND=s3`), and encryption of stored
   files with keys in Vault, AWS KMS or a variable (`STORAGE_ENCRYPTION`).
 - `Idempotency-Key` on every `POST`, so a request that timed out can be repeated safely.
@@ -21,52 +55,16 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Accessibility checks (WCAG 2.1 A and AA rules) on every page in CI, with a statement of what is not yet
   verified.
 - Translatable interface, with a first Hindi draft of the main screens.
+- Data-flow analysis for Python in the security gate: caller-controlled data reaching SQL, a shell, `eval`,
+  file paths, fetched URLs, templates or redirects.
+- An optional classifier for instructions aimed at an AI in uploaded documents (`INJECTION_GUARD_URL`), and an
+  evaluation set of attacks and look-alikes.
+- `agentic-sdlc restore-drill` and a weekly job (`backup.drill`) that prove the newest backup can be restored.
+- Load test, capacity figures and service-level targets with alerts.
+- Weekly CI against a real TrustGraph, under load, and for domain packs that are old or have lost a source.
+- `values-production.yaml` for the Helm chart, with generated code in gVisor.
+- Data processing agreement template.
 - Hourly hash-chained seals over the audit trail, and `agentic-sdlc audit-verify` to check them.
-
-### Changed
-- Every read of a stored file checks that its content matches its hash.
-
-### Fixed
-- The audit export could skip an event if a longer-running transaction recorded a later one first.
-
-### Security
-- A single sign-on can only be finished in the browser that started it. Before, an attacker could trick
-  someone into being signed in to the attacker's account.
-
-## [0.2.0] - 2026-12-23
-
-The first published release.
-
-**Before you rely on it:** no AI model has been measured end to end yet, the TrustGraph integration has
-only been tested against simulated responses, and there has been no independent penetration test. See the
-[AI system card](https://github.com/joyrana/ORQIVON/blob/main/docs/compliance/ai-system-card.md) and
-[threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
-
-### Added
-- Knowledge graph on an SDLC ontology: traceability, impact and gap queries, with optional
-  [TrustGraph](https://trustgraph.ai) for questions in plain language.
-- Domain packs that give the business analyst agent reference knowledge, starting with equities.
-- Open-source project files: contributing guide with DCO sign-off, code of conduct, security
-  policy, support, governance and trademark notes, issue and pull request templates, CODEOWNERS
-  and Dependabot.
-- Release workflow: tagging `vX.Y.Z` publishes signed container images and the Helm chart to GitHub
-  Container Registry and creates a GitHub release.
-- DCO check on pull requests.
-- Compliance pack (data flows, control mapping, AI system card), API versioning policy, roadmap, and guides
-  for SAML through a broker and for rotating secrets.
-- Monthly model budgets for a project (Settings) and the whole workspace (`MAX_COST_USD_PER_MONTH`).
-- Helm: optional autoscaling for the API and web, disruption budgets for workers and web, and a Grafana
-  dashboard.
-- Database connection pool settings (`DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT_S`,
-  `DB_POOL_RECYCLE_S`).
-- API tokens people create themselves: read-only or read and write, optionally for one project, always
-  expiring. `create-token` issues one on the server for a first administrator or break-glass access.
-- Approval gates can require a recent second factor (`APPROVAL_MFA_GATES`), verified by the identity
-  provider.
-- Data lifecycle: retention settings, project deletion with a grace period, `export-user` and
-  `erase-user` commands, and workspace-wide audit export (`GET /api/v1/audit/export`).
-- Security workflow: CodeQL, gitleaks over the full history, image vulnerability scans and OpenSSF
-  Scorecard.
 
 ### Changed
 - Every install path (CI, `setup.sh`, `make setup`, container images) installs exactly what
@@ -77,6 +75,7 @@ only been tested against simulated responses, and there has been no independent 
   pytest. Helm: set `image.worker` if you mirror images.
 - The Helm chart now defaults to the published images (`ghcr.io/joyrana/orqivon-api` and
   `orqivon-web`).
+- Every read of a stored file checks that its content matches its hash.
 
 ### Fixed
 - Saving a project's limits erased its `model_privacy` setting, which could let a project restricted to
@@ -87,6 +86,17 @@ only been tested against simulated responses, and there has been no independent 
   out. Rate limiting now has its own small pool.
 - Projects with any history could not be deleted: the foreign key from the append-only audit trail
   made the database refuse. The trail now keeps the ids of deleted projects.
+- The audit export could skip an event if a longer-running transaction recorded a later one first.
+- Uploads over 1 MB failed in the Docker Compose setup.
+
+### Security
+- Passages that look like instructions to an AI are now removed before a document is sent to a model. Before,
+  only the rule-based extractor skipped them; a model was told to ignore them.
+- A single sign-on can only be finished in the browser that started it. Before, an attacker could trick
+  someone into being signed in to the attacker's account.
+- The web app sends a content security policy and other protective headers.
+- Requests over the upload limit are refused before they are read, also before sign-in.
+- In production, metrics are no longer readable through the ingress when `METRICS_TOKEN` is not set.
 
 ## [0.1.0]
 

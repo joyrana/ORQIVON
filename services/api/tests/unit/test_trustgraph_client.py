@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -23,43 +24,48 @@ def _fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 
 def _client(handler: Callable[[httpx.Request], httpx.Response], **kw: Any) -> TrustGraphClient:
-    settings = Settings(
-        knowledge_backend="trustgraph",
-        knowledge_trustgraph_url="http://trustgraph:8088",
-        knowledge_trustgraph_workspace="acme",
-        knowledge_trustgraph_flow="orq-flow",
-        **kw,
-    )
+    values: dict[str, Any] = {
+        "knowledge_backend": "trustgraph",
+        "knowledge_trustgraph_url": "http://trustgraph:8088",
+        "knowledge_trustgraph_workspace": "acme",
+        "knowledge_trustgraph_flow": "orq-flow",
+    }
+    settings = Settings(**(values | kw))
     return TrustGraphClient(settings, transport=httpx.MockTransport(handler))
 
 
-def test_put_and_load_core_use_the_3x_wire_format(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("TRUSTGRAPH_TOKEN", "s3cret")
-    seen: list[tuple[str, dict[str, Any], str | None]] = []
+def test_bulk_import_uses_the_3x_wire_format(monkeypatch: pytest.MonkeyPatch) -> None:
+    from websockets.sync.server import serve
 
-    def handler(req: httpx.Request) -> httpx.Response:
-        seen.append((req.url.path, json.loads(req.content), req.headers.get("authorization")))
-        return httpx.Response(200, json={})
+    monkeypatch.setenv("TRUSTGRAPH_TOKEN", "s3cret&")
+    seen: list[tuple[str, dict[str, Any]]] = []
 
-    c = _client(handler)
+    def handler(ws: Any) -> None:
+        for message in ws:
+            seen.append((ws.request.path, json.loads(message)))
+
     triple = {"s": {"t": "i", "i": "urn:a"}, "p": {"t": "i", "i": "urn:p"}, "o": {"t": "l", "v": "x"}}
-    c.put_core("core-0", "coll", [triple], [{"entity": {"t": "i", "i": "urn:a"}, "vector": [0.1]}])
-    c.load_core("core-0", "coll")
-    (p1, b1, auth), (_p2, b2, _) = seen
-    assert p1 == "/api/v1/knowledge" and auth == "Bearer s3cret"
-    assert b1["operation"] == "put-kg-core" and b1["workspace"] == "acme" and b1["id"] == "core-0"
-    assert b1["triples"] == {
-        "metadata": {"id": "core-0", "root": "", "collection": "coll"},
-        "triples": [triple],
-    }
-    assert b1["graph-embeddings"]["entities"][0]["vector"] == [0.1]
-    assert b2 == {
-        "workspace": "acme",
-        "operation": "load-kg-core",
-        "id": "core-0",
-        "flow": "orq-flow",
-        "collection": "coll",
-    }
+    with serve(handler, "127.0.0.1", 0) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.socket.getsockname()[1]
+        c = _client(lambda _: httpx.Response(200), knowledge_trustgraph_url=f"http://127.0.0.1:{port}")
+        c.import_triples("coll", [triple] * 3, batch=2)
+        c.import_embeddings("coll", [{"entity": {"t": "i", "i": "urn:a"}, "vector": [0.1]}])
+        server.shutdown()
+    address, first = seen[0]
+    assert address == "/api/v1/flow/orq-flow/import/triples?workspace=acme&token=s3cret%26"
+    assert first == {"metadata": {"id": "coll", "root": "", "collection": "coll"}, "triples": [triple] * 2}
+    assert [len(m.get("triples", [])) for _, m in seen] == [2, 1, 0]
+    assert seen[2][0].startswith("/api/v1/flow/orq-flow/import/graph-embeddings?")
+    assert seen[2][1]["entities"][0]["vector"] == [0.1]
+
+
+def test_import_errors_never_show_the_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TRUSTGRAPH_TOKEN", "s3cret")
+    c = _client(lambda _: httpx.Response(200), knowledge_trustgraph_url="http://127.0.0.1:1")
+    with pytest.raises(TrustGraphError) as exc:
+        c.import_triples("coll", [{}], batch=1)
+    assert exc.value.retryable and "s3cret" not in str(exc.value) and exc.value.__cause__ is None
 
 
 def test_flow_services_and_responses() -> None:
@@ -138,17 +144,17 @@ def test_breaker_opens_after_repeated_failures_and_probes_after_cooldown(
     assert c.breaker.state == "closed"
 
 
-def test_cleanup_ignores_missing_cores_but_not_outages() -> None:
+def test_cleanup_ignores_missing_collections_but_not_outages() -> None:
     def missing(req: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"error": {"message": "core not found"}})
+        return httpx.Response(200, json={"error": {"message": "collection not found"}})
 
-    _client(missing).delete_core("gone")  # no exception
+    _client(missing).delete_collection("gone")  # no exception
 
     def down(req: httpx.Request) -> httpx.Response:
         return httpx.Response(503)
 
     with pytest.raises(TrustGraphError):
-        _client(down, knowledge_max_retries=0).delete_core("x")
+        _client(down, knowledge_max_retries=0).delete_collection("x")
 
 
 def test_production_requires_https_unless_listed_host() -> None:

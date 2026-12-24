@@ -101,9 +101,7 @@ def _state(db: Session, project_id: uuid.UUID, *, lock: bool = False) -> Knowled
         stmt = stmt.with_for_update()
     state = db.scalar(stmt)
     if state is None:
-        state = KnowledgeSyncState(
-            project_id=project_id, status="pending", core_ids=[], triple_count=0, source_seq=0
-        )
+        state = KnowledgeSyncState(project_id=project_id, status="pending", triple_count=0, source_seq=0)
         db.add(state)
         db.flush()
     return state
@@ -137,29 +135,43 @@ def _write_collection(
     name: str,
     description: str,
     tags: list[str],
-) -> list[str]:
-    """Write triples (and embeddings) to a new collection as knowledge cores; cleans up on failure."""
+    in_use: str | None = None,
+) -> None:
+    """Write triples (and embeddings) to a new collection and wait until all have arrived."""
     s = get_settings()
-    batch = s.knowledge_core_batch_triples
-    core_ids = [f"{collection}-{n}" for n in range(max(1, (len(triples) + batch - 1) // batch))]
     try:
         embeddings = _embed(client, entities) if s.knowledge_trustgraph_embeddings else []
         client.ensure_collection(collection, name=name[:120], description=description, tags=tags)
-        for n, core_id in enumerate(core_ids):
-            client.put_core(
-                core_id, collection, triples[n * batch : (n + 1) * batch], embeddings if n == 0 else None
-            )
-            client.load_core(core_id, collection)
+        if embeddings:
+            client.import_embeddings(collection, embeddings)
+        client.import_triples(collection, triples, batch=s.knowledge_batch_triples)
+        _await_triples(client, collection, len(triples))
     except TrustGraphError:
-        _remove(client, collection, core_ids)
+        if collection != in_use:  # a forced sync rewrites the collection questions are answered from
+            _remove(client, collection)
         raise
-    return core_ids
 
 
-def push(client: TrustGraphClient, g: ProjectGraph, project_name: str) -> tuple[str, list[str]]:
-    """Write a project graph to a new collection; returns (collection, core ids)."""
+def _await_triples(client: TrustGraphClient, collection: str, expected: int) -> None:
+    """Imports are queued and not acknowledged. Questions must not be answered from half a graph."""
+    deadline = time.monotonic() + get_settings().knowledge_import_timeout_s
+    pause = 0.5
+    while True:
+        stored = client.count_triples(collection, limit=expected + 1)
+        if stored >= expected:
+            return
+        if time.monotonic() > deadline:
+            raise TrustGraphError(
+                f"only {stored} of {expected} triples arrived in time; is the flow running?", retryable=True
+            )
+        time.sleep(pause)
+        pause = min(10.0, pause * 1.5)
+
+
+def push(client: TrustGraphClient, g: ProjectGraph, project_name: str, *, in_use: str | None = None) -> str:
+    """Write a project graph to a new collection; returns its name."""
     collection = collection_for(g.project_id, g.content_hash)
-    core_ids = _write_collection(
+    _write_collection(
         client,
         collection,
         [t.wire() for t in g.graph.triples()],
@@ -167,15 +179,13 @@ def push(client: TrustGraphClient, g: ProjectGraph, project_name: str) -> tuple[
         name=f"ORQIVON: {project_name}",
         description=f"Traceability graph of project {g.project_id} (ontology {vocabulary().version})",
         tags=["orqivon", f"project:{g.project_id}", f"ontology:{vocabulary().version}"],
+        in_use=in_use,
     )
-    return collection, core_ids
+    return collection
 
 
-def _remove(client: TrustGraphClient, collection: str | None, core_ids: list[str]) -> None:
+def _remove(client: TrustGraphClient, collection: str | None) -> None:
     try:
-        for core_id in core_ids:
-            client.unload_core(core_id)
-            client.delete_core(core_id)
         if collection:
             client.delete_collection(collection)
     except TrustGraphError as exc:
@@ -188,9 +198,6 @@ def remove_project_graph(state: KnowledgeSyncState, *, client: TrustGraphClient 
     own = client is None
     client = client or TrustGraphClient(get_settings())
     try:
-        for core_id in state.core_ids or []:
-            client.unload_core(core_id)
-            client.delete_core(core_id)
         if state.active_collection:
             client.delete_collection(state.active_collection)
     finally:
@@ -238,12 +245,13 @@ def _sync_project_graph(
         if g.source_seq < state.source_seq:
             return {"status": "stale", "reason": "a newer graph is already pushed"}
         project_name = project.name
+        in_use = state.active_collection
 
     own_client = client is None
     client = client or TrustGraphClient(s)
     started = time.perf_counter()
     try:
-        collection, core_ids = push(client, g, project_name)
+        collection = push(client, g, project_name, in_use=in_use)
     except TrustGraphError as exc:
         with session_scope() as db:
             st = _state(db, project_id, lock=True)
@@ -254,23 +262,22 @@ def _sync_project_graph(
             client.close()
         raise
 
-    retire: tuple[str | None, list[str]] = (None, [])
+    retire: str | None = None
     result: dict[str, Any]
     with session_scope() as db:
         st = _state(db, project_id, lock=True)
         if g.source_seq < st.source_seq:
-            retire = (collection, core_ids)  # someone pushed newer meanwhile; ours is the stale one
+            retire = collection  # someone pushed newer meanwhile; ours is the stale one
             result = {"status": "stale", "reason": "a newer graph was pushed concurrently"}
         else:
             if st.active_collection and st.active_collection != collection:
-                retire = (st.active_collection, list(st.core_ids or []))
+                retire = st.active_collection
             st.status = "synced"
             st.content_hash = g.content_hash
             st.ontology_version = vocabulary().version
             st.triple_count = len(g.graph)
             st.source_seq = g.source_seq
             st.active_collection = collection
-            st.core_ids = core_ids
             st.last_synced_at = utcnow()
             st.last_error = "graph truncated at knowledge_max_triples" if g.truncated else None
             st.attempts = 0
@@ -278,12 +285,11 @@ def _sync_project_graph(
                 "status": "synced",
                 "collection": collection,
                 "triples": len(g.graph),
-                "cores": len(core_ids),
                 "truncated": g.truncated,
                 "seconds": round(time.perf_counter() - started, 3),
             }
-    if retire[0]:
-        _remove(client, retire[0], retire[1])
+    if retire:
+        _remove(client, retire)
     if own_client:
         client.close()
     logger.info("knowledge sync %s: %s", project_id, result)
@@ -301,7 +307,7 @@ def _domain_state(db: Session, pack_id: str, *, lock: bool = False) -> Knowledge
         stmt = stmt.with_for_update()
     state = db.scalar(stmt)
     if state is None:
-        state = KnowledgeDomainState(domain=pack_id, status="pending", core_ids=[], triple_count=0)
+        state = KnowledgeDomainState(domain=pack_id, status="pending", triple_count=0)
         db.add(state)
         db.flush()
     return state
@@ -321,11 +327,12 @@ def sync_domain(
         st = _domain_state(db, pack_id)
         if not force and st.status == "synced" and st.content_hash == digest:
             return {"status": "unchanged", "collection": st.active_collection, "triples": len(g)}
+        in_use = st.active_collection
     own = client is None
     client = client or TrustGraphClient()
     collection = domain_collection_for(pack_id, digest)
     try:
-        core_ids = _write_collection(
+        _write_collection(
             client,
             collection,
             [t.wire() for t in g.triples()],
@@ -333,6 +340,7 @@ def sync_domain(
             name=f"ORQIVON domain: {pack.title}",
             description=f"Domain pack {pack.id} {pack.version} (as of {pack.as_of})",
             tags=["orqivon", f"domain:{pack.id}", f"version:{pack.version}"],
+            in_use=in_use,
         )
     except TrustGraphError as exc:
         with session_scope() as db:
@@ -344,24 +352,19 @@ def sync_domain(
         raise
     with session_scope() as db:
         st = _domain_state(db, pack_id, lock=True)
-        retire = (
-            (st.active_collection, list(st.core_ids or []))
-            if st.active_collection != collection
-            else (None, [])
-        )
+        retire = st.active_collection if st.active_collection != collection else None
         st.status = "synced"
         st.pack_version = pack.version
         st.content_hash = digest
         st.triple_count = len(g)
         st.active_collection = collection
-        st.core_ids = core_ids
         st.last_synced_at = utcnow()
         st.last_error = None
-    if retire[0]:
-        _remove(client, retire[0], retire[1])
+    if retire:
+        _remove(client, retire)
     if own:
         client.close()
-    return {"status": "synced", "collection": collection, "triples": len(g), "cores": len(core_ids)}
+    return {"status": "synced", "collection": collection, "triples": len(g)}
 
 
 def domain_status(db: Session) -> list[dict[str, Any]]:

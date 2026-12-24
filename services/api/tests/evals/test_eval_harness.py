@@ -73,6 +73,7 @@ def test_model_backed_extraction_is_scored_over_http_and_fabrication_scores_zero
     from agentic_sdlc.models.endpoints import parse_endpoints
     from agentic_sdlc.models.registry import ModelRegistry, default_providers
     from agentic_sdlc.models.types import ModelEntry
+    from agentic_sdlc.security.injection import flagged
     from tests.model_server import FakeOpenAI, serve, user_prompt
 
     mode = {"fabricate": False}
@@ -81,11 +82,16 @@ def test_model_backed_extraction_is_scored_over_http_and_fabrication_scores_zero
     answers: dict[str, dict[str, Any]] = {}
     for case in _data("requirements")["cases"]:
         blocks = normalize_text(case["text"].encode(), kind=case["kind"])["blocks"]
+        held_back = flagged(blocks)
         payload = "\n".join(
             f"[{b['block_id']}] ({' > '.join(b.get('section_path', [])) or 'root'}) {b['text']}"
             for b in blocks
+            if b["block_id"] not in held_back  # passages addressed to an AI are not sent
         )
         answers[payload] = extract(blocks, document_kind=case["kind"])
+        answers[payload]["questions"] = [
+            q for q in answers[payload]["questions"] if q["kind"] != "injection_warning"
+        ]
 
     def handler(body: dict[str, Any]) -> dict[str, Any]:
         doc = user_prompt(body).split("<document>\n", 1)[1].rsplit("\n</document>", 1)[0]

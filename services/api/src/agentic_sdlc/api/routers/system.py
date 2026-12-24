@@ -111,18 +111,25 @@ def _schema_state(db: Any) -> str:
 
 
 @router.get("/metrics", include_in_schema=False)
-def prometheus_metrics(db: DB, authorization: Annotated[str | None, Header()] = None) -> Any:
+def prometheus_metrics(
+    db: DB,
+    authorization: Annotated[str | None, Header()] = None,
+    x_forwarded_for: Annotated[str | None, Header()] = None,
+) -> Any:
     """Prometheus exposition. Requires `Authorization: Bearer $METRICS_TOKEN` when that is set."""
     import hmac
 
     from agentic_sdlc.core import metrics
-    from agentic_sdlc.core.errors import Unauthorized
+    from agentic_sdlc.core.errors import NotFound, Unauthorized
 
     expected = get_secret(get_settings().metrics_token_env)
     if expected:
         given = (authorization or "").removeprefix("Bearer ").strip()
         if not hmac.compare_digest(given.encode(), expected.encode()):
             raise Unauthorized("metrics token required")
+    elif get_settings().app_env == "production" and x_forwarded_for:
+        # Without a token only a scraper that reaches the pod directly may read spending and activity.
+        raise NotFound("set METRICS_TOKEN to read metrics through the ingress")
     return PlainTextResponse(metrics.render(db), media_type="text/plain; version=0.0.4")
 
 

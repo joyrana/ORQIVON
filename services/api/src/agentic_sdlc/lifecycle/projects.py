@@ -149,7 +149,7 @@ def _usage(db: Session, project_id: uuid.UUID) -> dict[str, dict[str, float]]:
 
 def _purge_knowledge_graph(db: Session, project_id: uuid.UUID) -> None:
     state = db.get(KnowledgeSyncState, project_id)
-    if state is None or not (state.active_collection or state.core_ids):
+    if state is None or not state.active_collection:
         return
     from agentic_sdlc.knowledge import service as knowledge
 

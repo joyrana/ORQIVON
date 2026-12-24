@@ -33,6 +33,15 @@ def main(argv: list[str] | None = None) -> int:
     rs = sub.add_parser("restore", help="restore a backup into this installation")
     rs.add_argument("archive")
     rs.add_argument("--force", action="store_true", help="replace a non-empty database and data directory")
+    rd = sub.add_parser("restore-drill", help="prove that the newest backup can be restored")
+    rd.add_argument("path", help="a directory of backups, or one backup")
+    rd.add_argument(
+        "--database-url-env",
+        default="RESTORE_DRILL_DATABASE_URL",
+        metavar="NAME",
+        help="variable holding the URL of an empty scratch database (never the live one)",
+    )
+    rd.add_argument("--max-age-hours", type=float, help="fail if the backup is older than this")
     sub.add_parser("maintenance", help="apply retention now (workers do this daily)")
     xu = sub.add_parser("export-user", help="print everything held about a person (JSON)")
     xu.add_argument("user", help="email or user id")
@@ -123,6 +132,9 @@ def main(argv: list[str] | None = None) -> int:
         for eco, n in counts.items():
             print(f"{eco}: {n} advisories")
         return 0
+
+    if args.cmd == "restore-drill":
+        return _restore_drill(args)
 
     if args.cmd in {"backup", "verify-backup", "restore"}:
         from pathlib import Path
@@ -273,6 +285,8 @@ def _knowledge(args: argparse.Namespace) -> int:
             return 1
         for pack in packs.values():
             print(json.dumps(pack.summary()))
+            if pack.stale():
+                print(f"warning: {pack.id} was last checked on {pack.as_of}; review it", file=sys.stderr)
         return 0
     if args.knowledge_cmd == "export":
         found = project_ids([args.project])
@@ -344,6 +358,29 @@ def _create_token(args: argparse.Namespace) -> int:
         return 1
     print(raw)
     return 0
+
+
+def _restore_drill(args: argparse.Namespace) -> int:
+    from datetime import timedelta
+    from pathlib import Path
+
+    from agentic_sdlc.core.secrets import get_secret
+    from agentic_sdlc.ops import drill
+    from agentic_sdlc.ops.backup import BackupError
+
+    url = get_secret(args.database_url_env)
+    if not url:
+        print(f"error: set {args.database_url_env} to an empty scratch database", file=sys.stderr)
+        return 2
+    path = Path(args.path)
+    max_age = timedelta(hours=args.max_age_hours) if args.max_age_hours else None
+    try:
+        result = drill.run(drill.newest(path) if path.is_dir() else path, url, max_age=max_age)
+    except BackupError as err:
+        print(f"error: {err}", file=sys.stderr)
+        return 1
+    print(json.dumps(result))
+    return 0 if result["ok"] else 1
 
 
 def _lifecycle(args: argparse.Namespace) -> int:

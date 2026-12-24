@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     # Sandbox
     # Work-tool integrations (Jira, Azure Boards, Confluence, Slack, Teams): see integrations.worktools.
     integrations_file: Path | None = None
+    # Optional classifier for instructions aimed at an AI in uploaded documents: see security.injection.
+    injection_guard_url: str | None = None
+    injection_guard_labels: list[str] = Field(default_factory=lambda: ["injection", "jailbreak", "malicious"])
+    injection_guard_threshold: float = Field(default=0.8, ge=0, le=1)
+    injection_guard_timeout_s: float = Field(default=10.0, gt=0)
     # Custom roles and approval rules: see auth.custom.
     policy_file: Path | None = None
     integrations: str | None = None  # JSON list, alternative to the file
@@ -197,10 +202,12 @@ class Settings(BaseSettings):
     knowledge_breaker_threshold: int = Field(default=5, ge=1)
     knowledge_breaker_cooldown_s: float = Field(default=60.0, ge=1)
     knowledge_sync_debounce_s: int = Field(default=30, ge=0, le=3600)
-    knowledge_core_batch_triples: int = Field(default=5000, ge=100, le=100_000)
+    knowledge_batch_triples: int = Field(default=1000, ge=100, le=100_000)  # per import message
+    knowledge_import_timeout_s: float = Field(default=600.0, gt=0)  # until all triples have arrived
     knowledge_max_triples: int = Field(default=500_000, ge=1000)
     knowledge_max_literal_chars: int = Field(default=4000, ge=200)
     # Extra domain packs (*.yaml) beside the built-in ones, e.g. a firm's own glossary (ADR-0008).
+    knowledge_domain_stale_days: int = Field(default=183, ge=1)  # warn when a pack is older
     knowledge_domain_packs_dir: str | None = None
     # Characters of domain reference added to each document section the BA agent analyses (0: off).
     knowledge_domain_reference_chars: int = Field(default=2400, ge=0, le=8000)

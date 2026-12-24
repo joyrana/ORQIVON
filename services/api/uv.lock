@@ -36,6 +36,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "sqlalchemy" },
     { name = "uvicorn", extra = ["standard"] },
+    { name = "websockets" },
 ]
 
 [package.optional-dependencies]
@@ -88,6 +89,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.0.40,<2.2" },
     { name = "types-pyyaml", marker = "extra == 'dev'" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.50,<1" },
+    { name = "websockets", specifier = ">=15" },
 ]
 provides-extras = ["sandbox", "dev"]
 

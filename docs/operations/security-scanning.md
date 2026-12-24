@@ -15,13 +15,15 @@ implement → QA tests → BA verification → regression → security scan → 
 | Scanner | Covers | Needs |
 |---|---|---|
 | `secrets` | Every tracked text file at the head commit: private keys; AWS, GitHub, GitLab, Slack, Stripe, Google, Azure and model-provider keys; JWTs; passwords in connection strings; high-entropy values assigned to credential-named fields | Nothing |
-| `code` | Dangerous constructs in the files the change touched, in Python, JavaScript/TypeScript, Go, Java/Kotlin and C# (dynamic code execution, shell commands from strings, unsafe deserialization, SQL built with string formatting, TLS verification turned off, HTML injection sinks...) | Nothing |
+| `code` | Dangerous constructs in the files the change touched, in Python, JavaScript/TypeScript, Go, Java/Kotlin and C# (dynamic code execution, shell commands from strings, unsafe deserialization, SQL built with string formatting, TLS verification turned off, HTML injection sinks...). For Python also **data flow**: request data, route parameters, `input()` or `sys.argv` reaching SQL, a shell, `eval`, a file path, a fetched URL, a template or a redirect | Nothing |
 | `dependencies` | Packages pinned to exact versions: `requirements*.txt`, `poetry.lock`, `uv.lock`, `pyproject.toml` `==` pins, `package-lock.json`, exact versions in `package.json`, `go.mod`, `pom.xml`, `*.csproj` / `Directory.Packages.props`. These are checked against OSV advisories | An advisory source (below) |
 | `sarif:<name>` | Any analyser that writes SARIF 2.1.0: Semgrep, CodeQL, Bandit, gosec, SpotBugs, Roslyn analysers... | The tool on the worker, listed in the project's security settings |
 
-The built-in rules are line patterns, not data-flow analysis. They are few and specific,
-and they run on every repository with no setup. For deeper analysis, add a SARIF analyser.
-Precision and recall of the built-in rules are measured on a labelled dataset
+The built-in rules are few and specific, and they run on every repository with no setup. Data-flow analysis
+follows values through assignments, containers and the file's own functions, but only within one Python file.
+For several files or other languages, add a SARIF analyser: Semgrep and CodeQL do both. A finding counts as
+introduced if the change added either the dangerous call or the line the data comes from.
+Precision and recall of the line patterns are measured on a labelled dataset
 (`evals/security_scanning`) on every CI run. Both are pinned: 100% detection and 0% false
 positives on that set.
 

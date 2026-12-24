@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
 
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -31,7 +30,6 @@ class KnowledgeSyncState(TimestampMixin, Base):
     # Highest workflow event seq the pushed graph reflects; an older build never overwrites a newer.
     source_seq: Mapped[int] = mapped_column(BigInteger, default=0)
     active_collection: Mapped[str | None] = mapped_column(String(120))
-    core_ids: Mapped[list[Any]] = mapped_column(default=list)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
@@ -49,6 +47,5 @@ class KnowledgeDomainState(TimestampMixin, Base):
     content_hash: Mapped[str | None] = mapped_column(String(64))
     triple_count: Mapped[int] = mapped_column(Integer, default=0)
     active_collection: Mapped[str | None] = mapped_column(String(120))
-    core_ids: Mapped[list[Any]] = mapped_column(default=list)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)

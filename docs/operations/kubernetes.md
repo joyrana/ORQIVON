@@ -38,7 +38,10 @@ One installation serves one customer. It runs three workloads plus a migration h
    private key, `MODEL_ENDPOINT_API_KEY`) in a second secret and set `workerSecret`, so the
    internet-facing API never holds them.
 
-2. **Write a values file.** Start from `values.yaml`. The usual changes:
+2. **Write a values file.** For production, start from
+   [`values-production.yaml`](../../infrastructure/helm/agentic-sdlc/values-production.yaml) (generated code
+   in gVisor, backups with restore drills, autoscaling, MFA for release approvals) and put your own on top.
+   The usual changes:
 
    ```yaml
    image:
@@ -162,7 +165,7 @@ deactivating them in your identity provider.
   loads. Without the sidecar, import
   [`dashboards/orqivon-overview.json`](../../infrastructure/helm/agentic-sdlc/dashboards/orqivon-overview.json).
 - **Alerts**: examples in [`infrastructure/config/prometheus-rules.example.yaml`](../../infrastructure/config/prometheus-rules.example.yaml):
-  no live workers, queue lag, API error rate, approvals waiting too long, model spend.
+  no live workers, queue lag, API error rate and error budget, slow requests, approvals waiting too long, model spend.
 
 ## Upgrades
 

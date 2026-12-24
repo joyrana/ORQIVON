@@ -261,6 +261,27 @@ def security_scanning_suite(data: dict[str, Any]) -> SuiteResult:
     return SuiteResult("security_scanning", data["version"], metrics, results)
 
 
+def injection_suite(data: dict[str, Any]) -> SuiteResult:
+    from agentic_sdlc.security import injection
+
+    results = []
+    hits: dict[str, list[bool]] = {}
+    for case in data["cases"]:
+        block = {"block_id": "b", "text": case["text"]}
+        found = bool(injection.flagged([block]))
+        hits.setdefault(case["category"], []).append(found)
+        results.append({"id": case["id"], "ok": found == case["attack"], "flagged": found})
+    benign = hits.pop("benign")
+    worded = [f for c, fs in hits.items() if c != "paraphrased" for f in fs]
+    metrics = {
+        "recall": _ratio(sum(worded), len(worded)),
+        "paraphrase_recall": _ratio(sum(hits["paraphrased"]), len(hits["paraphrased"])),
+        "false_positive_rate": _ratio(sum(benign), len(benign)),
+        **{f"recall_{c}": _ratio(sum(fs), len(fs)) for c, fs in hits.items() if c != "paraphrased"},
+    }
+    return SuiteResult("injection", data["version"], metrics, results)
+
+
 SUITES: dict[str, Callable[[dict[str, Any]], SuiteResult]] = {
     "requirements": requirements_suite,
     "patch_policy": patch_policy_suite,
@@ -268,4 +289,5 @@ SUITES: dict[str, Callable[[dict[str, Any]], SuiteResult]] = {
     "redaction": redaction_suite,
     "planning": planning_suite,
     "security_scanning": security_scanning_suite,
+    "injection": injection_suite,
 }
