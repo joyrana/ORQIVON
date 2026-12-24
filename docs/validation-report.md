@@ -88,17 +88,32 @@ After the gaps of the first review were closed, the whole project was reviewed a
 | The web app sent no content security policy; uploads over 1 MB failed in Docker Compose | Review of the web server's configuration |
 | Low contrast in the dark theme; code and diagrams out of reach of the keyboard | axe on every page |
 
+## Checked against the real thing
+
+These run in GitHub Actions every week and when the code behind them changes
+([services.yml](../.github/workflows/services.yml), [weekly.yml](../.github/workflows/weekly.yml),
+[models.yml](../.github/workflows/models.yml)).
+
+| What | Against |
+|---|---|
+| Sign-in with OpenID Connect and with SAML, and roles from groups | Keycloak 26.4 |
+| File storage over the S3 API | SeaweedFS |
+| File encryption and key rotation | HashiCorp Vault |
+| The Helm chart: install, upgrade, network policy, and all 15 delivery steps | Kubernetes on kind, one node |
+| The same 15 steps with the worker in gVisor | Kubernetes on kind, `runsc` |
+| Knowledge graph sync, questions and SPARQL | TrustGraph 3.2.1 |
+| Requirements extraction, and a whole delivery | Open models served by Ollama ([results](testing/model-results.md)) |
+
 ## Not verified here
 
-- **A real model.** No GPU or model endpoint was available. The model path is exercised end to end
-  against an OpenAI-compatible fake server (structured output, fallback, whole-file edits, test
-  generation), and `make evals-live MODEL=…` measures a real one once configured.
-- **Real third-party services.** Git hosts, identity providers, CI/CD systems, Jira, Azure DevOps,
-  Confluence, Slack, Teams, S3, Vault and AWS KMS are tested against fakes that follow their documented APIs.
-  Each needs one check against the real service in a customer or staging environment. The first live run
-  against TrustGraph is a warning: both ways we wrote to it were wrong, although every simulated test passed.
-- **A real Kubernetes cluster and gVisor.** The chart is schema- and policy-validated and the
-  Docker backend is tested against a fake daemon; neither has run on a cluster here.
+- **A large model.** Small open models are [measured on CI runners](testing/model-results.md). Nothing larger
+  has been, and no model has been measured on a repository other than the sample.
+- **Some third-party services.** Git hosts, CI/CD systems, Jira, Azure DevOps, Confluence, Slack, Teams and
+  AWS KMS are tested against fakes that follow their documented APIs, and need one check against the real
+  service. Fakes miss things: both ways we wrote to TrustGraph were wrong although every simulated test passed,
+  and real models exposed two faults that the scripted model server never did.
+- **A multi-node cluster.** The chart runs on a one-node cluster. Shared `ReadWriteMany` storage, autoscaling
+  and node failure have not been tried, nor the Docker sandbox backend outside a fake daemon.
 - **Production deployment** stays disabled by policy until a customer enables it.
 
 See [implementation-plan.md](implementation-plan.md) §3a for the remaining gaps against the phase

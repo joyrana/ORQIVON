@@ -11,6 +11,7 @@ model's quality. Live quality is measured with `agentic-sdlc models check` and `
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -83,7 +84,7 @@ def model_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Fa
             }
         if "careful software engineer" in system:
             tree = set(user.split("<tree>\n", 1)[1].split("\n</tree>", 1)[0].splitlines())
-            content = attempts[min(calls["code"], 1)]
+            content = attempts[min(calls["code"], len(attempts) - 1)]
             calls["code"] += 1
             return {
                 "summary": f"attempt {calls['code']}: title validation",
@@ -96,6 +97,7 @@ def model_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Fa
         raise AssertionError(f"unexpected prompt: {system[:80]}")
 
     fake = FakeOpenAI(models=[CODER], api_key="test-key", handler=handler)
+    fake.attempts = attempts  # type: ignore[attr-defined]  # a test can put worse ones first
     with serve(fake):
         monkeypatch.setenv("TEST_CODER_URL", fake.url)
         monkeypatch.setenv("TEST_CODER_KEY", "test-key")
@@ -184,6 +186,43 @@ def test_model_backed_delivery_with_independent_acceptance_suite(
         assert all(u.is_estimated is False for u in mine)
         assert all(float(u.cost_usd) > 0 for u in mine)
     assert all(h["authorization"] == "Bearer test-key" for h in model_server.headers_seen)
+
+
+def test_a_repair_that_fails_is_told_why_and_does_not_pile_up_defects(
+    client: TestClient, project: dict, model_server: FakeOpenAI
+) -> None:
+    """What small real models did here: code that does not parse, then code that does not import."""
+    good = model_server.attempts[1]  # type: ignore[attr-defined]
+    service = next(p for p in good if p.endswith("service.py"))
+    does_not_parse = {service: "class TaskService(:\n"}
+    does_not_import = {service: "from task_service.nowhere import Missing\n" + good[service]}
+    model_server.attempts[:0] = [does_not_parse, does_not_import]  # type: ignore[attr-defined]
+    ctx = setup_project(client, project)
+    pid = ctx["pid"]
+    run_id = start(client, ctx)
+    decide(client, pid, pending(client, pid, "reviewer")[0]["id"], "approved", "reviewer")
+    drain()
+    decide(client, pid, pending(client, pid)[0]["id"], "approved", "owner")
+    drain()
+
+    r = run(client, pid, run_id)
+    assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
+    assert r["counters"]["attempt"] == 3
+    asked = [user_prompt(b) for b in model_server.requests if "careful software engineer" in system_prompt(b)]
+    assert len(asked) == 4
+    assert f"{service}: line 1: " in asked[1]  # never committed: the model is asked again at once
+    defects = [json.loads(a.split("<defects>\n", 1)[1].split("\n</defects>", 1)[0]) for a in asked]
+    assert defects[0] == defects[1] == []
+    assert all("No module named 'task_service.nowhere'" in d["actual"] for d in defects[2])
+    assert len(defects[2]) > 1
+    assert len(defects[3]) == 1 and "120" in defects[3][0]["actual"]  # only what still fails
+
+    found = client.get(f"/api/v1/projects/{pid}/defects?run_id={run_id}", headers=H("qa")).json()
+    criteria = [d["criterion_key"] for d in found]
+    assert len(criteria) == len(set(criteria)) == len(defects[2])
+    assert {d["status"] for d in found} == {"verified"}
+    assert {d["criterion_key"]: d["fixed_in_attempt"] for d in found}["FR-001-AC2"] == 3
+    assert {d["fixed_in_attempt"] for d in found if d["criterion_key"] != "FR-001-AC2"} == {2}
 
 
 def test_no_model_means_no_generated_suite_and_an_honest_block(

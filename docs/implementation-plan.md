@@ -101,15 +101,11 @@ One pull request per milestone; each row is updated when its PR lands.
 
 ### What code cannot close
 
-These are needed before selling to regulated buyers and are outside this repository:
-
-- **Independent assurance**: a penetration test and SOC 2 Type II (or ISO 27001). The threat model,
-  audit trail and tests are evidence for them, not substitutes.
-- **A design partner**: one customer running it on a real repository with a real model, to measure
-  acceptance pass rate and token estimates and to check each connector against the real service.
-  Material for reviewers is in [compliance](compliance/README.md).
-- **Legal**: confirm employer IP and outside-work policy, terms of service and the [DPA template](compliance/dpa-template.md), and
-  the licence of whichever model the customer serves.
+- **Independent assurance**: a penetration test. The threat model, audit trail and tests are evidence for
+  one, not a substitute. SOC 2 and ISO 27001 cover organisations that run a service, so they are for whoever
+  runs ORQIVON ([ADR-0009](decisions/0009-fully-open-source.md)).
+- **Use on real work**: someone running it on their own repository with a capable model, to measure acceptance
+  pass rate and to check each connector against the real service.
 
 ## 4. Assumptions
 

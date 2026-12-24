@@ -27,7 +27,7 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 | **More injection cases.** Reworded attacks get past the patterns | `evals/injection/cases.json` | New cases are labelled and the measured rate is recorded, even if it drops |
 | **A domain pack** for an industry you know | [domain packs](docs/operations/knowledge-graph.md#domain-packs-industry-knowledge-for-the-ba-agent) | `scripts/check_domain_packs.py` passes and every fact cites a public source |
 | **Measure a model** you have access to | [model results](docs/testing/model-results.md#add-a-model) | A row is added with the exact model, settings and report |
-| **Try an integration for real.** Jira, Azure Boards, Slack, Teams, SAML, S3, Vault and AWS KMS were only tested against stand-ins | [integrations](docs/operations/integrations.md), [identity](docs/operations/identity.md), [storage](docs/operations/storage.md) | An issue says what worked, with versions, and what did not |
+| **Try an integration for real.** Jira, Azure Boards, Confluence, Slack, Teams, Git hosts, deployment pipelines and AWS KMS were only tested against stand-ins | [integrations](docs/operations/integrations.md), [Git hosting](docs/operations/git-hosting.md), [storage](docs/operations/storage.md) | An issue says what worked, with versions, and what did not |
 | **Repository copies without a shared volume** (larger; propose a design first) | `services/api/src/agentic_sdlc/projects/repositories.py` | Several workers run with a volume each, and no unpushed work is lost when one stops |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up and send a change.

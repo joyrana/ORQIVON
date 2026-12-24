@@ -14,6 +14,7 @@ from collections.abc import Callable
 from typing import Any, ClassVar
 
 from agentic_sdlc.core.errors import DomainError
+from agentic_sdlc.core.hashing import sha256_bytes
 from agentic_sdlc.execution.workspace import review_patch
 from agentic_sdlc.skills.base import SkillContext, SkillError, SkillImplementation, SkillOutputInvalid
 
@@ -189,6 +190,9 @@ class CodeGeneration(SkillImplementation):
                 known[e.path] = read(e.path) if e.path in tree else None
                 if known[e.path] is not None and e.action == "modify" and not _is_test_file(e.path):
                     raise SkillOutputInvalid(f"edited {e.path} without having been shown it")
+        broken = [p for e in edits if (p := _syntax_problem(e.path, e.content))]
+        if broken:
+            raise SkillOutputInvalid("model edits do not parse", errors=broken)
         try:
             diff = edits_to_diff(edits, known)
         except DomainError as exc:
@@ -203,6 +207,16 @@ class CodeGeneration(SkillImplementation):
             "tests_added": [e.path for e in edits if e.action != "delete" and _is_test_file(e.path)],
             "notes": [*out.get("notes", []), *warnings],
         }
+
+
+def _syntax_problem(path: str, content: str | None) -> str | None:
+    if content is None or not path.endswith(".py"):
+        return None
+    try:
+        compile(content, path, "exec", dont_inherit=True)
+    except (SyntaxError, ValueError) as exc:
+        return f"{path}: line {getattr(exc, 'lineno', None)}: {getattr(exc, 'msg', exc)}"
+    return None
 
 
 def _file_block(path: str, content: str | None, role: str) -> str:
@@ -412,7 +426,8 @@ class AcceptanceVerification(SkillImplementation):
             gaps: list[str] = []
             if run["status"] == "error":
                 status, confidence = "failed", 0.0
-                gaps.append("the test run itself did not complete reliably")
+                why = "; ".join(run.get("problems", []))
+                gaps.append("the tests could not run" + (f": {why}" if why else ""))
             elif not tests:
                 status, confidence = "unverifiable", 0.0
                 gaps.append(
@@ -447,6 +462,10 @@ class AcceptanceVerification(SkillImplementation):
         return {"results": results, "summary": summary}
 
 
+def _test_key(nodeid: str) -> str:
+    return f"test:{nodeid}" if len(nodeid) <= 180 else f"test:{sha256_bytes(nodeid.encode())}"
+
+
 class BugTriage(SkillImplementation):
     strategies: ClassVar[set[str]] = {"heuristic"}
 
@@ -462,7 +481,7 @@ class BugTriage(SkillImplementation):
             )
             defects.append(
                 {
-                    "dedup_key": f"criterion:{v['key']}:attempt:{inputs['attempt']}",
+                    "dedup_key": f"criterion:{v['key']}",
                     "title": f"{v['key']} not met: {v['text'][:150]}",
                     "severity": sev,
                     "criterion_key": v["key"],
@@ -476,7 +495,7 @@ class BugTriage(SkillImplementation):
         for case in inputs.get("unmapped_failures", []):
             defects.append(
                 {
-                    "dedup_key": f"test:{case['nodeid']}:attempt:{inputs['attempt']}",
+                    "dedup_key": _test_key(case["nodeid"]),
                     "title": f"Regression: {case['nodeid'][:200]}",
                     "severity": "critical",
                     "criterion_key": None,

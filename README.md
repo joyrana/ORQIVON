@@ -484,7 +484,7 @@ Known gaps, stated plainly ([full table](docs/implementation-plan.md#3a-gaps-aga
 - [x] Administration pages, custom roles, and approvals by several people ([identity](docs/operations/identity.md#custom-roles-and-approval-rules))
 - [x] Files in S3 with encryption under Vault or AWS KMS ([storage](docs/operations/storage.md)); restore drills, load tests and service levels ([capacity](docs/operations/capacity.md))
 - [x] Idempotency keys, signed webhooks and a tamper-evident audit trail ([API policy](docs/api-policy.md))
-- [x] Isolated sandbox root (`pivot_root`); Docker backend with gVisor tested against a fake daemon
+- [x] Isolated sandbox root (`pivot_root`), run inside gVisor on a real Kubernetes cluster in CI; single sign-on, S3 and Vault tested against real servers ([what is checked](docs/validation-report.md#checked-against-the-real-thing))
 
 ## Repository layout
 

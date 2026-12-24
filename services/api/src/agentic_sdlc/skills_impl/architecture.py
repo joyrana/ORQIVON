@@ -385,7 +385,12 @@ class ArchitectureDesign(SkillImplementation):
                 "<requirements>\n" + json.dumps(inputs["requirements"]) + "\n</requirements>\n"
                 "<review_feedback>\n" + json.dumps(inputs.get("review_feedback", [])) + "\n</review_feedback>"
             )
-            return ctx.model.structured(DESIGN_PROMPT, user, ctx.manifest.output_schema)
+            out = ctx.model.structured(DESIGN_PROMPT, user, ctx.manifest.output_schema)
+            if isinstance(out.get("diagram_mermaid"), str):  # models like to fence it
+                out["diagram_mermaid"] = re.sub(
+                    r"^\s*```(?:mermaid)?\s*\n(.*?)\n?\s*```\s*$", r"\1", out["diagram_mermaid"], flags=re.S
+                ).strip()
+            return out
         raise SkillOutputInvalid(f"unsupported strategy {strategy}")
 
 
