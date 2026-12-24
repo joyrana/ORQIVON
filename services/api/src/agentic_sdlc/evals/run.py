@@ -210,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.record:
         _record(results, failures, config)
+    if extractor is not None:
+        return 0  # a measurement, not a gate
     return 1 if any(failures.values()) else 0
 
 

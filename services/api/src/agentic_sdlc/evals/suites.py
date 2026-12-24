@@ -18,6 +18,7 @@ from agentic_sdlc.core.logging import redact
 from agentic_sdlc.documents.normalize import normalize_text
 from agentic_sdlc.execution.workspace import review_patch
 from agentic_sdlc.releases.service import evaluate as evaluate_release
+from agentic_sdlc.requirements.llm_extraction import norm
 from agentic_sdlc.requirements.rules import extract
 
 
@@ -50,8 +51,12 @@ def requirements_suite(
         reqs = out["requirements"]
         by_block = {b["block_id"]: b["text"] for b in blocks}
         for item in [*reqs, *out["business_rules"], *out["questions"]]:
+            if item in out["questions"] and not item.get("block_id"):
+                continue  # a question about something the document does not say has nothing to cite
             loc_n += 1
-            loc_ok += by_block.get(item.get("block_id", "")) == item.get("quote")
+            # As in the product: the quote may be part of the passage, but it must be there word for word.
+            quote = norm(item.get("quote") or "")
+            loc_ok += bool(quote) and quote in norm(by_block.get(item.get("block_id") or "", ""))
         matched: set[int] = set()
         misses = []
         for exp in case["expected_requirements"]:

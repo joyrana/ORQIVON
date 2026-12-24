@@ -10,6 +10,8 @@ on:
       - .github/workflows/models.yml
       - evals/models.yaml
       - scripts/measure_delivery.py
+      - scripts/serve-eval-model.sh
+      - skills/**
 
 permissions:
   contents: read
@@ -28,7 +30,7 @@ jobs:
   requirements:
     name: Requirements (${{ matrix.model }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +60,7 @@ jobs:
   delivery:
     name: Whole delivery (${{ matrix.model }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
