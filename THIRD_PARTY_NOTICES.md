@@ -8,7 +8,7 @@ component's licence is not on the allow-list in that script.
 Components with an obligation column are weak-copyleft. They are used unmodified, and
 their source is available at the linked upstream location.
 
-## Python runtime dependencies (87)
+## Python runtime dependencies (90)
 
 | Component | Version | Licence | Obligation |
 |---|---|---|---|
@@ -88,6 +88,9 @@ their source is available at the linked upstream location.
 | [SQLAlchemy](https://www.sqlalchemy.org) | 2.1.10 | MIT |  |
 | [starlette](https://github.com/Kludex/starlette) | 1.11.2 | BSD-3-Clause |  |
 | [tenacity](https://github.com/jd/tenacity) | 9.2.1 | Apache-2.0 |  |
+| [tree-sitter](https://github.com/tree-sitter/py-tree-sitter) | 0.27.0 | MIT |  |
+| [tree-sitter-javascript](https://github.com/tree-sitter/tree-sitter-javascript) | 0.25.0 | MIT |  |
+| [tree-sitter-typescript](https://github.com/tree-sitter/tree-sitter-typescript) | 0.23.2 | MIT |  |
 | [truststore](https://github.com/sethmlarson/truststore) | 0.10.5 | MIT |  |
 | [typing-inspection](https://github.com/pydantic/typing-inspection) | 0.4.5 | MIT |  |
 | [typing_extensions](https://github.com/python/typing_extensions) | 4.16.0 | PSF-2.0 |  |

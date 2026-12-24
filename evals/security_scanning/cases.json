@@ -1,7 +1,7 @@
 {
  "dataset": "security_scanning",
- "version": "2026.11.1",
- "description": "Labelled lines for the security gate. Secret cases are stored in parts (joined when loaded) so the dataset itself contains no credential-shaped strings. Positives must be found with the right rule; negatives must produce no finding.",
+ "version": "2026.12.1",
+ "description": "Labelled lines for the security gate. Secret cases are stored in parts (joined when loaded) so the dataset itself contains no credential-shaped strings. Positives must be found with the right rule; negatives must produce no finding. Flow cases need the value to be followed from the request to the call.",
  "secret_cases": [
   {
    "id": "aws-key-id",
@@ -495,6 +495,108 @@
    "id": "go-safe-query",
    "path": "r.go",
    "text": "rows, err := db.QueryContext(ctx, \"SELECT * FROM t WHERE id = $1\", id)",
+   "expect": []
+  }
+ ],
+ "flow_cases": [
+  {
+   "id": "py-sql",
+   "path": "a.py",
+   "text": "def f(request, db):\n    q = \"SELECT * FROM t WHERE a = '\" + request.args['a'] + \"'\"\n    db.execute(q)\n",
+   "expect": [
+    "py-taint-sql"
+   ]
+  },
+  {
+   "id": "py-path-route",
+   "path": "a.py",
+   "text": "@router.get(\"/doc/{name}\")\ndef doc(name: str):\n    return open(\"/srv/\" + name).read()\n",
+   "expect": [
+    "py-taint-path"
+   ]
+  },
+  {
+   "id": "py-bound",
+   "path": "a.py",
+   "text": "def f(request, db):\n    db.execute('SELECT 1 WHERE a = :a', {'a': request.args['a']})\n",
+   "expect": []
+  },
+  {
+   "id": "js-sql-template",
+   "path": "a.js",
+   "text": "app.get('/u', async (req, res) => {\n  const { id } = req.params;\n  res.json(await pool.query(`SELECT * FROM u WHERE id = ${id}`));\n});",
+   "expect": [
+    "js-taint-sql"
+   ]
+  },
+  {
+   "id": "js-command",
+   "path": "a.js",
+   "text": "const { exec } = require('child_process');\nconst log = (ref) => exec('git log ' + ref);\napp.get('/l', (req) => log(req.query.ref));",
+   "expect": [
+    "js-taint-command"
+   ]
+  },
+  {
+   "id": "ts-path",
+   "path": "a.ts",
+   "text": "import { readFile } from 'node:fs/promises';\nexport async function show(req: Request): Promise<string> {\n  const file: string = (req as any).params.file;\n  return readFile(`/srv/${req.params.file}`, 'utf8');\n}",
+   "expect": [
+    "js-taint-path"
+   ]
+  },
+  {
+   "id": "js-ssrf",
+   "path": "a.js",
+   "text": "app.post('/hook', async (req, res) => { const { url } = req.body; await fetch(url); });",
+   "expect": [
+    "js-taint-ssrf"
+   ]
+  },
+  {
+   "id": "js-xss",
+   "path": "a.js",
+   "text": "app.get('/', (req, res) => res.send(`<p>${req.query.q}</p>`));",
+   "expect": [
+    "js-taint-xss"
+   ]
+  },
+  {
+   "id": "tsx-xss",
+   "path": "a.tsx",
+   "text": "const P = () => <p dangerouslySetInnerHTML={{ __html: location.hash }} />;",
+   "expect": [
+    "js-taint-xss"
+   ]
+  },
+  {
+   "id": "js-bound",
+   "path": "a.js",
+   "text": "app.get('/u', (req) => pool.query('SELECT * FROM u WHERE id = $1', [req.params.id]));",
+   "expect": []
+  },
+  {
+   "id": "js-tagged",
+   "path": "a.ts",
+   "text": "await sql`SELECT * FROM u WHERE id = ${req.params.id}`;",
+   "expect": []
+  },
+  {
+   "id": "js-fixed-host",
+   "path": "a.js",
+   "text": "app.get('/u', (req) => fetch(`https://api.example.com/u/${req.params.id}`));",
+   "expect": []
+  },
+  {
+   "id": "js-escaped",
+   "path": "a.js",
+   "text": "app.get('/', (req, res) => res.send(`<p>${escapeHtml(req.query.q)}</p>`));",
+   "expect": []
+  },
+  {
+   "id": "js-use-case",
+   "path": "a.ts",
+   "text": "app.post('/o', async (req, res) => res.json(await createOrder.execute(req.body)));",
    "expect": []
   }
  ]

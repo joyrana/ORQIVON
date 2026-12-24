@@ -3,8 +3,8 @@
 Scanners and what they cover:
 
 * secrets       - every tracked text file at head (existing secrets are reported, new ones block);
-* code          - built-in dangerous-pattern rules, and data-flow analysis for Python, on the files the
-                  change touched;
+* code          - built-in dangerous-pattern rules, and data-flow analysis for Python,
+                  JavaScript and TypeScript, on the files the change touched;
 * dependencies  - pinned packages at head against the configured OSV advisories;
 * sarif:<tool>  - analysers the project configures (Semgrep, CodeQL, Bandit, gosec...), run in the
                   sandbox with no network, reporting SARIF.
@@ -27,7 +27,7 @@ from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.execution.sandbox import get_sandbox
 from agentic_sdlc.execution.test_runner import export_tree
 from agentic_sdlc.execution.workspace import git, new_dir
-from agentic_sdlc.security import code_rules, dependencies, sarif, secrets, taint
+from agentic_sdlc.security import code_rules, dependencies, sarif, secrets, taint, taint_js
 from agentic_sdlc.security.findings import Finding, SecurityPolicy
 
 MAX_FILES = 20_000
@@ -145,6 +145,7 @@ def scan_change(
             if rel in texts:
                 found += code_rules.scan_text(rel, texts[rel], added[rel])
                 found += taint.scan_text(rel, texts[rel], added[rel])
+                found += taint_js.scan_text(rel, texts[rel], added[rel])
         findings += found
         scanners["code"] = {"status": "ok", "findings": len(found), "files": len(added)}
 

@@ -34,6 +34,9 @@ dependencies = [
   "python3-saml>=1.16,<2",  # SAML sign-in (auth/saml.py)
   "cryptography>=44",  # encryption of stored files (core/encryption.py)
   "boto3>=1.40,<2",    # S3-compatible storage and AWS KMS
+  "tree-sitter>=0.25,<1",  # parses JavaScript and TypeScript (security/taint_js.py)
+  "tree-sitter-javascript>=0.25,<1",
+  "tree-sitter-typescript>=0.23,<1",
 ]
 
 [project.optional-dependencies]

@@ -23,7 +23,7 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 | **Review the Hindi translation.** It was drafted by a machine | `apps/web/src/locales/hi.ts` | A fluent speaker has corrected it and the note in the file is gone |
 | **Add a language** | `apps/web/src/locales/en.ts`, [web app](docs/architecture/web-app.md) | It can be chosen in the app and every key is translated |
 | **Translate the remaining screens** | `apps/web/src/i18n.tsx` | One more page takes its text from the catalogue. One page per pull request |
-| **Data-flow rules for another language.** Only Python is followed today | `services/api/src/agentic_sdlc/security/taint.py` | Request data reaching a query or command is found in one JavaScript or Go sample, with cases in `evals/security_scanning` |
+| **Data-flow rules for another language.** Python, JavaScript and TypeScript are followed today | `services/api/src/agentic_sdlc/security/taint_js.py` | Request data reaching a query or command is found in Go, Java or C#, with cases in `evals/security_scanning` |
 | **More injection cases.** Reworded attacks get past the patterns | `evals/injection/cases.json` | New cases are labelled and the measured rate is recorded, even if it drops |
 | **A domain pack** for an industry you know | [domain packs](docs/operations/knowledge-graph.md#domain-packs-industry-knowledge-for-the-ba-agent) | `scripts/check_domain_packs.py` passes and every fact cites a public source |
 | **Measure a model** you have access to | [model results](docs/testing/model-results.md#add-a-model) | A row is added with the exact model, settings and report |
