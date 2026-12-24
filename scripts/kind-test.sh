@@ -19,6 +19,7 @@ finish() {
   if [ $status -ne 0 ]; then
     k get pods,pvc,jobs -o wide || true
     k get events --sort-by=.lastTimestamp | tail -30 || true
+    k logs deploy/s3 --tail 20 || true
     for c in api worker web migrate; do
       echo "--- $c"; k logs -l "app.kubernetes.io/component=$c" --tail 60 || true
     done
@@ -70,21 +71,22 @@ if k run probe --image=orqivon-api:kind --restart=Never --rm -i --quiet --comman
 fi
 echo "Network policy holds: an unrelated pod cannot reach the API"
 
-k create deployment s3 --image="${S3_IMAGE:-chrislusf/seaweedfs:latest}" --port=8333 -- \
-  weed server -s3 -dir=/data
-k set env deployment/s3 AWS_ACCESS_KEY_ID=live-test AWS_SECRET_ACCESS_KEY=live-test-only
+k apply -f infrastructure/kind/s3.yaml
 k expose deployment s3 --port=8333
 k rollout status deployment/s3 --timeout=180s
-k exec -i deploy/asw-agentic-sdlc-api -- python - <<'PY'
-import time, boto3
-s3 = boto3.client("s3", endpoint_url="http://s3:8333", region_name="us-east-1")
-for attempt in range(30):
+k exec -i deploy/asw-agentic-sdlc-api -- timeout 120 python - <<'PY'
+import sys, time, boto3
+from botocore.config import Config
+quick = Config(connect_timeout=3, read_timeout=10, retries={"max_attempts": 1})
+s3 = boto3.client("s3", endpoint_url="http://s3:8333", region_name="us-east-1", config=quick)
+for attempt in range(20):
     try:
         s3.create_bucket(Bucket="files")
-        break
+        sys.exit(0)
     except Exception as exc:
-        print("waiting for S3:", type(exc).__name__)
+        print("waiting for S3:", str(exc)[:200], flush=True)
         time.sleep(2)
+sys.exit("S3 never answered")
 PY
 separate=(-f infrastructure/kind/separate-disks.yaml)
 install "${separate[@]}"

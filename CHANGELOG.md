@@ -17,8 +17,6 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 [threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
 
 ### Added
-- Several API and worker servers without a shared disk (`DATA_DIR_SHARED=false`): files and unpushed agent work go
-  to S3, and each server keeps copies it can rebuild.
 - Knowledge graph on an SDLC ontology: traceability, impact and gap queries, with optional
   [TrustGraph](https://trustgraph.ai) for questions in plain language.
 - Domain packs that give the business analyst agent reference knowledge, starting with equities.
@@ -45,6 +43,8 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
   Scorecard.
 - S3-compatible storage for uploads and release artifacts (`STORAGE_BACKEND=s3`), and encryption of stored
   files with keys in Vault, AWS KMS or a variable (`STORAGE_ENCRYPTION`).
+- Several API and worker servers without a shared disk (`DATA_DIR_SHARED=false`): files and unpushed agent work go
+  to S3, and each server keeps copies it can rebuild.
 - `Idempotency-Key` on every `POST`, so a request that timed out can be repeated safely.
 - Signed webhooks for workflow events (`webhooks:` in `INTEGRATIONS_FILE`).
 - Integration credentials can come from files (`NAME_FILE`, `SECRETS_DIR`, Helm `secretFiles`) and are read

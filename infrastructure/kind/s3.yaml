@@ -1,0 +1,20 @@
+# An S3 server for scripts/kind-test.sh. Not for real use.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: s3 }
+spec:
+  selector: { matchLabels: { app: s3 } }
+  template:
+    metadata: { labels: { app: s3 } }
+    spec:
+      containers:
+        - name: s3
+          image: chrislusf/seaweedfs:latest
+          args: [server, -s3, -dir=/data]
+          env:
+            - { name: AWS_ACCESS_KEY_ID, value: live-test }
+            - { name: AWS_SECRET_ACCESS_KEY, value: live-test-only }
+          ports: [{ containerPort: 8333 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8333 }
+            periodSeconds: 2
