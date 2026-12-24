@@ -37,6 +37,7 @@ def handlers() -> dict[str, Handler]:
         "delivery.resume": delivery.handle_resume,
         "repository.sync": handle_repository_sync,
         "integrations.notify": handle_notify,
+        "webhook.deliver": handle_webhook,
         "backlog.sync": handle_backlog_sync,
         "knowledge.sync": handle_knowledge_sync,
         "project.purge": handle_project_purge,
@@ -67,6 +68,13 @@ def handle_notify(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
             if not exc.retryable:
                 raise NonRetryable(str(exc)) from None
             raise
+
+
+def handle_webhook(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
+    from agentic_sdlc.integrations.webhooks import deliver
+
+    with session_scope() as db:
+        deliver(db, payload["event_id"], payload["webhook"])
 
 
 def handle_knowledge_sync(payload: dict[str, Any], run_id: uuid.UUID | None) -> None:
@@ -252,6 +260,7 @@ def live_workers(db: Session) -> list[WorkerHeartbeat]:
 def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
     configure_logging()
     configure_tracing("agentic-sdlc-worker")
+    from agentic_sdlc.audit import seals
     from agentic_sdlc.core.db import session_scope as scope
     from agentic_sdlc.lifecycle.retention import enqueue_daily
     from agentic_sdlc.models.registry import get_registry
@@ -291,6 +300,10 @@ def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
             with scope() as db:
                 enqueue_daily(db)
             next_maintenance = time.monotonic() + 3600
+            try:
+                seals.seal()
+            except Exception:  # sealing must not stop the worker; the next hour tries again
+                logger.exception("could not seal the audit trail")
         if process_one():
             jobs_done += 1
         else:

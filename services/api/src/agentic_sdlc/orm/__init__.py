@@ -11,7 +11,7 @@ from agentic_sdlc.orm.ai import (
 )
 from agentic_sdlc.orm.approvals import ApprovalDecision, ApprovalRequest
 from agentic_sdlc.orm.architecture import ArchitectureDecisionRecord, ArchitectureProposal, ImplementationPlan
-from agentic_sdlc.orm.audit import AuditEvent
+from agentic_sdlc.orm.audit import AuditEvent, AuditSeal, IdempotencyKey
 from agentic_sdlc.orm.backlog import (
     BacklogDependency,
     BacklogItem,
@@ -64,6 +64,7 @@ __all__ = [
     "ArchitectureProposal",
     "ArtifactRevision",
     "AuditEvent",
+    "AuditSeal",
     "BacklogDependency",
     "BacklogItem",
     "BusinessRule",
@@ -76,6 +77,7 @@ __all__ = [
     "EvaluationRun",
     "ExternalIdentity",
     "ExternalLink",
+    "IdempotencyKey",
     "ImplementationPlan",
     "KnowledgeDomainState",
     "KnowledgeSyncState",

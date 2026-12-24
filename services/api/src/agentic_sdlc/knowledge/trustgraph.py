@@ -14,7 +14,6 @@ knowledge cores are stored with `put-kg-core` and made queryable in a flow with 
 from __future__ import annotations
 
 import logging
-import os
 import random
 import threading
 import time
@@ -24,6 +23,7 @@ from typing import Any
 
 import httpx
 
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import Settings, get_settings
 
 logger = logging.getLogger("agentic_sdlc.knowledge.trustgraph")
@@ -97,7 +97,7 @@ class TrustGraphClient:
     ) -> None:
         self.settings = settings or get_settings()
         s = self.settings
-        token = os.environ.get(s.knowledge_trustgraph_token_env) or None
+        token = get_secret(s.knowledge_trustgraph_token_env) or None
         headers = {"Content-Type": "application/json"}
         if token:
             headers["Authorization"] = f"Bearer {token}"

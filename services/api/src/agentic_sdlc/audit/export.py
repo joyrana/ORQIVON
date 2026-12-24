@@ -7,18 +7,11 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agentic_sdlc.audit.settled import settled_up_to
 from agentic_sdlc.orm import AuditEvent, User
-
-# Ids are handed out before their transactions commit, so a reader that only remembers the last id
-# could step over one that commits late. Stop at the oldest transaction still running; the one-day
-# bound keeps a stuck transaction (or transaction-id wraparound) from holding the export back for good.
-_SETTLED = text(
-    "(age(audit_events.xmin) > age(pg_snapshot_xmin(pg_current_snapshot())::xid) "
-    "OR audit_events.ts < now() - interval '1 day')"
-)
 
 
 def export_page(
@@ -33,7 +26,7 @@ def export_page(
     stmt = (
         select(AuditEvent, User.email)
         .outerjoin(User, User.id == AuditEvent.actor_id)
-        .where(AuditEvent.id > after, _SETTLED)
+        .where(AuditEvent.id > after, AuditEvent.id <= settled_up_to(db, after))
         .order_by(AuditEvent.id)
         .limit(limit)
     )

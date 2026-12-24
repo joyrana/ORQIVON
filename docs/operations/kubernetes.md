@@ -103,7 +103,11 @@ See [security scanning](security-scanning.md).
 
 ## Rotating secrets
 
-Pods read secrets when they start, so a rotation is: change the Secret, then restart.
+Mount secrets as files with `secretFiles` (for example from a secrets manager through the Secrets Store CSI
+driver) and integration credentials rotate without a restart. `DATABASE_URL` and other settings do need one.
+
+With `existingSecret` and `workerSecret`, pods read secrets when they start, so a rotation is: change the
+Secret, then restart.
 
 ```bash
 kubectl -n agentic-sdlc rollout restart deployment/asw-agentic-sdlc-api deployment/asw-agentic-sdlc-worker

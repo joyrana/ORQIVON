@@ -24,6 +24,7 @@ import httpx
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import Settings
 
 MAGIC = b"ORQENC1\n"
@@ -185,7 +186,7 @@ def envelope_from_settings(s: Settings) -> Envelope | None:
     if s.storage_encryption == "local":
         return Envelope(LocalKeys(s.storage_encryption_keys or ""))
     if s.storage_encryption == "vault":
-        token = os.environ.get(s.storage_vault_token_env, "")
+        token = get_secret(s.storage_vault_token_env) or ""
         if not (s.storage_vault_url and token):
             raise EncryptionError(f"STORAGE_VAULT_URL and {s.storage_vault_token_env} are required")
         return Envelope(VaultTransit(s.storage_vault_url, s.storage_vault_mount, s.storage_vault_key, token))

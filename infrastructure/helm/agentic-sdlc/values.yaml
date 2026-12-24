@@ -28,6 +28,13 @@ existingSecret: agentic-sdlc-secrets
 # Optional second Secret given only to the worker: git hosting tokens, the GitHub App key and
 # model endpoint keys belong here, so the internet-facing API never holds them.
 workerSecret: ""
+# Optional volume with one file per secret, named like the variable (GITHUB_TOKEN, ...), for example from the
+# Secrets Store CSI driver. Integration credentials in it are read on every use, so rotating them needs
+# no restart. Any Kubernetes volume source works, e.g.:
+#   worker: { csi: { driver: secrets-store.csi.k8s.io, readOnly: true, volumeAttributes: { secretProviderClass: asw } } }
+secretFiles:
+  api: {}
+  worker: {}
 
 # Non-secret configuration passed to API and worker as environment variables.
 env:

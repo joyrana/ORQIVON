@@ -17,9 +17,7 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 ## Later
 - Custom roles and approval rules as policy
 - Native SAML (today: [through a broker](docs/operations/identity.md#saml))
-- Idempotency keys and signed webhooks
 - Accessibility checks against WCAG 2.1 AA, and translations
-- Tamper-evident (hash-chained) audit trail
 
 ## Help wanted
 Domain packs, SARIF analysers, language toolchains and documentation are good places to start. See

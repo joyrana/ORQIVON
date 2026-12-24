@@ -36,6 +36,7 @@ from agentic_sdlc.auth.identity import OidcProvider, identity_config
 from agentic_sdlc.auth.service import hash_token, issue_token
 from agentic_sdlc.core.db import utcnow
 from agentic_sdlc.core.errors import NotFound, PolicyViolation, Unauthorized
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import get_settings
 from agentic_sdlc.orm import ExternalIdentity, OidcLoginState, User
 
@@ -179,7 +180,6 @@ def begin_login(db: Session, provider: str, return_to: str | None, *, step_up: b
 
 
 def _exchange(p: OidcProvider, code: str, verifier: str) -> dict[str, Any]:
-    import os
 
     data = {
         "grant_type": "authorization_code",
@@ -190,7 +190,7 @@ def _exchange(p: OidcProvider, code: str, verifier: str) -> dict[str, Any]:
     }
     auth: tuple[str, str] | None = None
     if p.client_auth != "none":
-        secret = os.environ.get(p.client_secret_env or "")
+        secret = get_secret(p.client_secret_env)
         if not secret:
             raise SignInDenied("sign-in is misconfigured: the client secret is not available")
         if p.client_auth == "client_secret_basic":

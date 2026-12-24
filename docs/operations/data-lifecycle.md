@@ -73,3 +73,19 @@ Pass the `X-Next-After` response header as `after` in the next call to continue 
 means you are up to date. `project_id`, `since` and `until` narrow the export. An event appears only when
 no earlier one can still turn up, so following `after` misses nothing; while a long transaction is open,
 new events may arrive late. `agentic-sdlc audit-export --after 0` prints the same without a token.
+
+## Checking that the audit trail is intact
+
+The database refuses to change or delete audit events, but someone with superuser rights on it could lift
+that. So a worker seals new events every hour with a hash that also covers the previous seal.
+`agentic-sdlc audit-verify` recomputes all of them, lists what was changed, removed or inserted, and exits
+with 1 if anything was.
+
+A superuser could also recompute the seals. To rule that out, ship the worker's logs (`audit seal <id>: ...
+digest <digest>`) to a system database administrators cannot change, and compare now and then:
+
+```bash
+agentic-sdlc audit-verify --expect 4182=9f2c...
+```
+
+Events of the last hour may not be sealed yet; the command seals them before it checks.

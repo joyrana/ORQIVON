@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import re
 import threading
 import time
@@ -46,6 +45,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from agentic_sdlc.core.errors import ValidationFailed
+from agentic_sdlc.core.secrets import get_secret
 from agentic_sdlc.core.settings import get_settings
 
 Provider = Literal["github", "gitlab", "bitbucket", "azure_devops", "generic"]
@@ -160,9 +160,9 @@ def _credential_available(conn: GitConnection) -> bool:
     if conn.auth == "none":
         return True
     if conn.auth == "token":
-        return bool(conn.token_env and os.environ.get(conn.token_env))
+        return bool(conn.token_env and get_secret(conn.token_env))
     if conn.private_key_env:
-        return bool(os.environ.get(conn.private_key_env))
+        return bool(get_secret(conn.private_key_env))
     return bool(conn.private_key_file and Path(conn.private_key_file).is_file())
 
 
@@ -253,7 +253,7 @@ def credential(conn: GitConnection, ref: RepoRef, client: httpx.Client | None = 
     if conn.auth == "none":
         return None
     if conn.auth == "token":
-        token = os.environ.get(conn.token_env or "")
+        token = get_secret(conn.token_env)
         if not token:
             raise GitHostingError(f"connection '{conn.name}': ${conn.token_env} is not set")
         user = {
@@ -278,7 +278,7 @@ def _github_app_token(conn: GitConnection, ref: RepoRef, client: httpx.Client | 
     import jwt
 
     pem = (
-        os.environ.get(conn.private_key_env or "")
+        get_secret(conn.private_key_env)
         if conn.private_key_env
         else Path(conn.private_key_file or "").read_text()
     )

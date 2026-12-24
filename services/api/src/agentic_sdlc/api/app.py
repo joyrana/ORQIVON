@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm.exc import StaleDataError
 
 from agentic_sdlc import __version__
+from agentic_sdlc.api.idempotency import IdempotencyMiddleware
 from agentic_sdlc.core import metrics
 from agentic_sdlc.core.errors import DomainError
 from agentic_sdlc.core.logging import configure_logging, correlation_id_var, log
@@ -51,13 +52,14 @@ def create_app() -> FastAPI:
         docs_url="/api/docs",
         redoc_url=None,
     )
+    app.add_middleware(IdempotencyMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=False,
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Last-Event-ID"],
-        expose_headers=["X-Request-ID"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID", "Last-Event-ID"],
+        expose_headers=["X-Request-ID", "Idempotent-Replayed"],
     )
 
     @app.middleware("http")
