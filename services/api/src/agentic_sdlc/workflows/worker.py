@@ -266,8 +266,7 @@ def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
     from agentic_sdlc.models.registry import get_registry
     from agentic_sdlc.skills.registry import get_skill_registry
 
-    # Before the start-up work: the kernel drops a signal that a container's first process does not handle
-    # yet, and a worker replaced while it starts would go on taking jobs until it is killed during one.
+    # Before the start-up work, so that a worker replaced while it starts leaves in order and takes no job.
     stop = False
 
     def _stop(*_: object) -> None:

@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 # pg_dump must be at least as new as the server it dumps.
 # The signing key download retries: postgresql.org drops connections often enough to fail CI.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git util-linux ca-certificates curl gnupg \
+ && apt-get install -y --no-install-recommends git util-linux ca-certificates curl gnupg tini \
  && install -d /usr/share/postgresql-common/pgdg \
  && curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors --connect-timeout 20 \
       -o /tmp/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
@@ -50,6 +50,10 @@ WORKDIR /app/services/api
 RUN mkdir -p /data && chown app:app /data && chmod 2775 /data
 ENV DATA_DIR=/data SKILLS_DIR=/app/skills FIXTURES_DIR=/app/samples SANDBOX_PYTHON=/usr/local/bin/python \
     MIGRATIONS_DIR=/app/services/api/migrations
+
+# The kernel drops a signal that a container's first process does not handle yet. Behind tini, a server or
+# worker told to stop while Python is still loading stops, instead of working on until it is killed.
+ENTRYPOINT ["tini", "--"]
 
 # The sandbox runs acceptance and regression suites with the image's own interpreter, so only the
 # worker carries pytest.

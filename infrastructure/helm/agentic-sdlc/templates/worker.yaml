@@ -35,7 +35,7 @@ spec:
         - name: worker
           image: {{ include "asw.workerImage" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["agentic-sdlc", "worker"]
+          args: ["agentic-sdlc", "worker"]  # not command: the image's own entrypoint passes on signals
           env:
             {{- include "asw.env" . | nindent 12 }}
             {{- if .Values.secretFiles.worker }}
