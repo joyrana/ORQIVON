@@ -1,14 +1,17 @@
+import type { MessageKey } from "./locales/en";
+
 /** Project navigation, in lifecycle order. Only modules implemented against real APIs are listed. */
-export const PROJECT_NAV: { path: string; label: string }[] = [
-  { path: "", label: "Overview" },
-  { path: "sources", label: "Sources" },
-  { path: "requirements", label: "Requirements" },
-  { path: "backlog", label: "Backlog" },
-  { path: "activity", label: "Agent activity" },
-  { path: "architecture", label: "Architecture" },
-  { path: "approvals", label: "Approvals" },
-  { path: "implementation", label: "Implementation" },
-  { path: "quality", label: "Verification & QA" },
-  { path: "releases", label: "Releases" },
-  { path: "settings", label: "Settings" },
+export const PROJECT_NAV: { path: string; label: MessageKey }[] = [
+  { path: "", label: "nav.overview" },
+  { path: "sources", label: "nav.sources" },
+  { path: "requirements", label: "nav.requirements" },
+  { path: "backlog", label: "nav.backlog" },
+  { path: "activity", label: "nav.activity" },
+  { path: "architecture", label: "nav.architecture" },
+  { path: "approvals", label: "nav.approvals" },
+  { path: "implementation", label: "nav.implementation" },
+  { path: "quality", label: "nav.quality" },
+  { path: "releases", label: "nav.releases" },
+  { path: "traceability", label: "nav.traceability" },
+  { path: "settings", label: "nav.settings" },
 ];

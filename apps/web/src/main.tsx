@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { ApiError } from "./api/client";
 import { App } from "./App";
 import { AuthProvider } from "./auth";
+import { I18nProvider, useI18n } from "./i18n";
 import { darkTheme, lightTheme } from "./theme";
 
 const queryClient = new QueryClient({
@@ -17,6 +18,7 @@ const queryClient = new QueryClient({
 });
 
 function Root() {
+  const { dir } = useI18n();
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   const [dark, setDark] = useState(media.matches);
   useEffect(() => {
@@ -25,7 +27,7 @@ function Root() {
     return () => media.removeEventListener("change", on);
   }, [media]);
   return (
-    <FluentProvider theme={dark ? darkTheme : lightTheme} style={{ minHeight: "100vh" }}>
+    <FluentProvider dir={dir} theme={dark ? darkTheme : lightTheme} style={{ minHeight: "100vh" }}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <App />
@@ -37,6 +39,8 @@ function Root() {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Root />
+    <I18nProvider>
+      <Root />
+    </I18nProvider>
   </StrictMode>,
 );

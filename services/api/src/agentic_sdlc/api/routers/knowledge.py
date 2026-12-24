@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from agentic_sdlc.api.deps import DB, CurrentPrincipal, project_permission
 from agentic_sdlc.audit import service as audit
@@ -22,6 +22,52 @@ Ref = Annotated[str, Query(min_length=1, max_length=200, description="Key (REQ-1
 Depth = Annotated[int, Query(ge=1, le=traceability.MAX_DEPTH)]
 
 
+class ArtifactRef(BaseModel):
+    iri: str
+    key: str | None
+    title: str | None
+    status: str | None
+
+
+class TraceNode(ArtifactRef):
+    type: str
+    id: str | None
+    depth: int
+    via: list[str] = Field(description="Relations from the start artifact to this one")
+    parent: str | None = Field(description="IRI of the artifact this one was reached from")
+
+
+class TraceResult(BaseModel):
+    start: TraceNode
+    direction: Literal["upstream", "downstream"]
+    count: int
+    by_type: dict[str, int]
+    truncated: bool
+    results: list[TraceNode]
+
+
+class GapReport(BaseModel):
+    requirements_without_work: list[ArtifactRef]
+    criteria_without_work: list[ArtifactRef]
+    criteria_not_verified: list[ArtifactRef]
+    work_without_requirement: list[ArtifactRef]
+    open_questions: list[ArtifactRef]
+    open_defects: list[ArtifactRef]
+    summary: dict[str, int]
+
+
+class DomainPack(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    title: str
+    description: str
+    version: str
+    as_of: str
+    concepts: int
+    facts: int
+
+
 @router.get("/knowledge/ontology", response_class=PlainTextResponse, include_in_schema=True)
 def get_ontology(_: CurrentPrincipal) -> PlainTextResponse:
     """The ORQIVON SDLC ontology (OWL, Turtle). Load it into TrustGraph's ontology editor (BYOO)."""
@@ -33,19 +79,19 @@ def get_status(project: Read, db: DB) -> dict[str, Any]:
     return service.status(db, project.id)
 
 
-@router.get("/projects/{project_id}/knowledge/trace")
+@router.get("/projects/{project_id}/knowledge/trace", response_model=TraceResult)
 def get_trace(project: Read, db: DB, ref: Ref, depth: Depth = traceability.MAX_DEPTH) -> dict[str, Any]:
     """Upstream: the work, requirements and source documents behind an artifact."""
     return traceability.trace(projection.build(db, project.id), ref, max_depth=depth)
 
 
-@router.get("/projects/{project_id}/knowledge/impact")
+@router.get("/projects/{project_id}/knowledge/impact", response_model=TraceResult)
 def get_impact(project: Read, db: DB, ref: Ref, depth: Depth = traceability.MAX_DEPTH) -> dict[str, Any]:
     """Downstream: everything affected if the artifact changes."""
     return traceability.impact(projection.build(db, project.id), ref, max_depth=depth)
 
 
-@router.get("/projects/{project_id}/knowledge/gaps")
+@router.get("/projects/{project_id}/knowledge/gaps", response_model=GapReport)
 def get_gaps(project: Read, db: DB) -> dict[str, Any]:
     return traceability.gaps(projection.build(db, project.id))
 
@@ -103,7 +149,7 @@ def post_ask(project: Read, db: DB, principal: CurrentPrincipal, body: AskIn) ->
 # ---------------------------------------------------------------- domain packs (ADR-0008)
 
 
-@router.get("/knowledge/domains")
+@router.get("/knowledge/domains", response_model=list[DomainPack])
 def list_domains(_: CurrentPrincipal, db: DB) -> list[dict[str, Any]]:
     """Installed domain packs and their TrustGraph sync status."""
     return service.domain_status(db)

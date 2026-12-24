@@ -3,7 +3,11 @@ import {
   Badge,
   Button,
   Menu,
+  MenuDivider,
+  MenuGroup,
+  MenuGroupHeader,
   MenuItem,
+  MenuItemRadio,
   MenuList,
   MenuPopover,
   MenuTrigger,
@@ -17,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate } from "react-router-dom";
 import { api, unwrap } from "../api/client";
 import { useAuth } from "../auth";
+import { LANGUAGES, useI18n } from "../i18n";
 
 const useStyles = makeStyles({
   root: {
@@ -66,12 +71,13 @@ const useStyles = makeStyles({
 export function AppShell() {
   const s = useStyles();
   const { me, signOut } = useAuth();
+  const { t, language, setLanguage } = useI18n();
   const navigate = useNavigate();
   const info = useQuery({ queryKey: ["system-info"], queryFn: () => unwrap(api.GET("/api/v1/system/info")) });
   return (
     <div className={s.root}>
       <a href="#main" className={s.skip}>
-        Skip to content
+        {t("shell.skip")}
       </a>
       <header className={s.bar}>
         <Link to="/" className={s.brand}>
@@ -95,10 +101,13 @@ export function AppShell() {
         )}
         <span className={s.spacer} />
         <Link to="/capabilities" className={s.navLink}>
-          Capabilities
+          {t("shell.capabilities")}
         </Link>
         {me && (
-          <Menu>
+          <Menu
+            checkedValues={{ language: [language] }}
+            onCheckedValueChange={(_, d) => d.checkedItems[0] && setLanguage(d.checkedItems[0])}
+          >
             <MenuTrigger disableButtonEnhancement>
               <Button appearance="subtle" icon={<Avatar name={me.display_name} size={24} />}>
                 <Text>{me.display_name}</Text>
@@ -108,15 +117,25 @@ export function AppShell() {
               <MenuList>
                 <MenuItem disabled>{me.email}</MenuItem>
                 <MenuItem icon={<Key20Regular />} onClick={() => void navigate("/tokens")}>
-                  API tokens
+                  {t("shell.tokens")}
                 </MenuItem>
                 {me.is_admin && (
                   <MenuItem icon={<PeopleSettings20Regular />} onClick={() => void navigate("/admin")}>
-                    Administration
+                    {t("shell.admin")}
                   </MenuItem>
                 )}
+                <MenuDivider />
+                <MenuGroup>
+                  <MenuGroupHeader>{t("shell.language")}</MenuGroupHeader>
+                  {Object.entries(LANGUAGES).map(([code, l]) => (
+                    <MenuItemRadio key={code} name="language" value={code} lang={code}>
+                      {l.label}
+                    </MenuItemRadio>
+                  ))}
+                </MenuGroup>
+                <MenuDivider />
                 <MenuItem icon={<SignOut20Regular />} onClick={signOut}>
-                  Sign out
+                  {t("shell.signOut")}
                 </MenuItem>
               </MenuList>
             </MenuPopover>

@@ -6936,9 +6936,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Trace Api V1 Projects  Project Id  Knowledge Trace Get"
+                  "$ref": "#/components/schemas/TraceResult"
                 }
               }
             }
@@ -7023,9 +7021,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Impact Api V1 Projects  Project Id  Knowledge Impact Get"
+                  "$ref": "#/components/schemas/TraceResult"
                 }
               }
             }
@@ -7084,9 +7080,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Gaps Api V1 Projects  Project Id  Knowledge Gaps Get"
+                  "$ref": "#/components/schemas/GapReport"
                 }
               }
             }
@@ -7334,8 +7328,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": true
+                    "$ref": "#/components/schemas/DomainPack"
                   },
                   "title": "Response List Domains Api V1 Knowledge Domains Get"
                 }
@@ -9318,6 +9311,55 @@
         ],
         "title": "ApprovalOut"
       },
+      "ArtifactRef": {
+        "properties": {
+          "iri": {
+            "type": "string",
+            "title": "Iri"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "iri",
+          "key",
+          "title",
+          "status"
+        ],
+        "title": "ArtifactRef"
+      },
       "AskIn": {
         "properties": {
           "question": {
@@ -10353,6 +10395,50 @@
         ],
         "title": "DomainAskIn"
       },
+      "DomainPack": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "as_of": {
+            "type": "string",
+            "title": "As Of"
+          },
+          "concepts": {
+            "type": "integer",
+            "title": "Concepts"
+          },
+          "facts": {
+            "type": "integer",
+            "title": "Facts"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "version",
+          "as_of",
+          "concepts",
+          "facts"
+        ],
+        "title": "DomainPack"
+      },
       "EventOut": {
         "properties": {
           "event_id": {
@@ -10445,6 +10531,70 @@
           "payload"
         ],
         "title": "EventOut"
+      },
+      "GapReport": {
+        "properties": {
+          "requirements_without_work": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Requirements Without Work"
+          },
+          "criteria_without_work": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Criteria Without Work"
+          },
+          "criteria_not_verified": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Criteria Not Verified"
+          },
+          "work_without_requirement": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Work Without Requirement"
+          },
+          "open_questions": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Open Questions"
+          },
+          "open_defects": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRef"
+            },
+            "type": "array",
+            "title": "Open Defects"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requirements_without_work",
+          "criteria_without_work",
+          "criteria_not_verified",
+          "work_without_requirement",
+          "open_questions",
+          "open_defects",
+          "summary"
+        ],
+        "title": "GapReport"
       },
       "GateOut": {
         "properties": {
@@ -12878,6 +13028,146 @@
           "last_used_at"
         ],
         "title": "TokenOut"
+      },
+      "TraceNode": {
+        "properties": {
+          "iri": {
+            "type": "string",
+            "title": "Iri"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "depth": {
+            "type": "integer",
+            "title": "Depth"
+          },
+          "via": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Via",
+            "description": "Relations from the start artifact to this one"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent",
+            "description": "IRI of the artifact this one was reached from"
+          }
+        },
+        "type": "object",
+        "required": [
+          "iri",
+          "key",
+          "title",
+          "status",
+          "type",
+          "id",
+          "depth",
+          "via",
+          "parent"
+        ],
+        "title": "TraceNode"
+      },
+      "TraceResult": {
+        "properties": {
+          "start": {
+            "$ref": "#/components/schemas/TraceNode"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "upstream",
+              "downstream"
+            ],
+            "title": "Direction"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "by_type": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Type"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TraceNode"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "direction",
+          "count",
+          "by_type",
+          "truncated",
+          "results"
+        ],
+        "title": "TraceResult"
       },
       "UploadOut": {
         "properties": {

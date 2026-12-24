@@ -52,6 +52,7 @@ class Hit:
     iri: str
     depth: int
     via: list[str]  # predicate path from the start node
+    parent: str | None = None  # the node it was reached from
 
     def to_dict(self, g: ProjectGraph) -> dict[str, Any]:
         n = g.nodes[self.iri]
@@ -65,6 +66,7 @@ class Hit:
             "status": n.status,
             "depth": self.depth,
             "via": self.via,
+            "parent": self.parent,
         }
 
 
@@ -113,7 +115,7 @@ def _walk(g: ProjectGraph, start: str, *, downstream: bool, max_depth: int, max_
             if len(seen) > max_nodes:
                 truncated = True
                 break
-            seen[nxt] = Hit(nxt, hit.depth + 1, [*hit.via, p])
+            seen[nxt] = Hit(nxt, hit.depth + 1, [*hit.via, p], cur)
             queue.append(nxt)
     results = sorted((h for h in seen.values() if h.iri != start), key=lambda h: (h.depth, h.iri))
     by_type: dict[str, int] = {}

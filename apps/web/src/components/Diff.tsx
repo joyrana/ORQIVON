@@ -21,7 +21,7 @@ const useStyles = makeStyles({
 export function Diff({ text }: { text: string }) {
   const s = useStyles();
   return (
-    <pre className={s.pre} aria-label="Code diff">
+    <pre className={s.pre} role="region" aria-label="Code diff" tabIndex={0}>
       {text.split("\n").map((line, i) => {
         const cls = line.startsWith("diff --git")
           ? s.file
@@ -45,7 +45,7 @@ export function Diff({ text }: { text: string }) {
 export function LogView({ text }: { text: string }) {
   const s = useStyles();
   return (
-    <pre className={s.pre} aria-label="Log output">
+    <pre className={s.pre} role="region" aria-label="Log output" tabIndex={0}>
       {text}
     </pre>
   );

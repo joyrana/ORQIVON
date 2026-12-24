@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "../api/client";
 import { useAuth } from "../auth";
+import { useI18n } from "../i18n";
 
 const useStyles = makeStyles({
   page: {
@@ -38,6 +39,7 @@ const useStyles = makeStyles({
 export function SignIn() {
   const s = useStyles();
   const { signIn } = useAuth();
+  const { t } = useI18n();
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const info = useQuery({ queryKey: ["system-info"], queryFn: () => unwrap(api.GET("/api/v1/system/info")) });
@@ -53,11 +55,11 @@ export function SignIn() {
     enabled: !!info.data?.dev_login_enabled,
   });
 
-  async function attempt(t: string) {
+  async function attempt(value: string) {
     setError(null);
-    const res = await fetch("/api/v1/me", { headers: { Authorization: `Bearer ${t}` } });
-    if (res.ok) signIn(t);
-    else setError("That token was not accepted. Check it and try again.");
+    const res = await fetch("/api/v1/me", { headers: { Authorization: `Bearer ${value}` } });
+    if (res.ok) signIn(value);
+    else setError(t("signin.badToken"));
   }
 
   function onSubmit(e: FormEvent) {
@@ -69,11 +71,11 @@ export function SignIn() {
     <main className={s.page}>
       <form className={s.panel} onSubmit={onSubmit} aria-labelledby="signin-title">
         <Text as="h1" id="signin-title" size={600} weight="semibold">
-          Sign in to the workspace
+          {t("signin.title")}
         </Text>
         {ssoError && (
           <MessageBar intent="error">
-            <MessageBarBody>Single sign-on did not complete: {ssoError}</MessageBarBody>
+            <MessageBarBody>{t("signin.failed", { reason: ssoError })}</MessageBarBody>
           </MessageBar>
         )}
         {providers.data?.providers.map((p) => (
@@ -83,14 +85,12 @@ export function SignIn() {
             appearance="primary"
             href={`${p.login_url}?return_to=${encodeURIComponent(returnTo)}`}
           >
-            Sign in with {p.display_name}
+            {t("signin.with", { provider: p.display_name })}
           </Button>
         ))}
-        {!!providers.data?.providers.length && (
-          <Text size={200}>Or use an access token (automation and break-glass accounts):</Text>
-        )}
+        {!!providers.data?.providers.length && <Text size={200}>{t("signin.orToken")}</Text>}
         <Field
-          label="Access token"
+          label={t("signin.token")}
           validationMessage={error ?? undefined}
           validationState={error ? "error" : "none"}
         >
@@ -101,7 +101,7 @@ export function SignIn() {
           type="submit"
           disabled={!token.trim()}
         >
-          Sign in
+          {t("signin.button")}
         </Button>
         {info.data?.dev_login_enabled && devUsers.data && (
           <>
