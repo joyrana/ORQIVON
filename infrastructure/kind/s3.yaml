@@ -7,6 +7,8 @@ spec:
   template:
     metadata: { labels: { app: s3 } }
     spec:
+      # Otherwise Kubernetes sets S3_PORT=tcp://... for the service, which SeaweedFS takes for its own setting.
+      enableServiceLinks: false
       containers:
         - name: s3
           image: chrislusf/seaweedfs:latest
