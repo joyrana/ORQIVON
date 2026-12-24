@@ -23,6 +23,8 @@ from agentic_sdlc.auth import identity
 from agentic_sdlc.core.settings import get_settings
 
 URL = os.environ.get("KEYCLOAK_LIVE_URL")
+# One each: an account made by one provider is never handed to another just because the email matches.
+PERSON = {"oidc": "sam", "saml": "kim"}
 pytestmark = pytest.mark.skipif(not URL, reason="KEYCLOAK_LIVE_URL is not set")
 
 
@@ -65,8 +67,9 @@ def fields(page: str) -> dict[str, str]:
     return found
 
 
-def sign_in(client: TestClient, protocol: str, typed: str = "sam") -> httpx.Response:
+def sign_in(client: TestClient, protocol: str, typed: str | None = None) -> httpx.Response:
     """From ORQIVON to Keycloak and back; the last answer, from whichever of them gave it."""
+    who = PERSON[protocol]
     started = client.get(
         f"/api/v1/auth/{protocol}/keycloak/login?return_to=/projects", follow_redirects=False
     )
@@ -79,7 +82,7 @@ def sign_in(client: TestClient, protocol: str, typed: str = "sam") -> httpx.Resp
         assert action, page.text[:2000]
         for cookie in browser.cookies.jar:
             cookie.secure = False  # browsers treat http://localhost as secure; this client does not
-        answer = browser.post(html.unescape(action[1]), data={"username": "sam", "password": typed})
+        answer = browser.post(html.unescape(action[1]), data={"username": who, "password": typed or who})
     if protocol == "oidc" and answer.status_code == 302:
         back = urlsplit(answer.headers["location"])
         return client.get(f"{back.path}?{back.query}", follow_redirects=False)
@@ -98,8 +101,8 @@ def test_a_person_signs_in_and_gets_the_roles_of_their_group(
         result = {k: v[0] for k, v in parse_qs(final.fragment or final.query).items()}
         assert result.get("return_to") == "/projects", result
         me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {result['token']}"}).json()
-        assert me["email"] == "sam@example.com"
-        assert me["display_name"].startswith("Sam")
+        assert me["email"] == f"{PERSON[protocol]}@example.com"
+        assert me["display_name"].lower().startswith(PERSON[protocol])
         assert me["project_roles"] == {project["id"]: ["engineer"]}
         people.add(me["id"])
     assert len(people) == 1

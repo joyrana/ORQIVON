@@ -68,13 +68,10 @@ echo "Network policy holds: an unrelated pod cannot reach the API"
 node=$CLUSTER-control-plane
 base=https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE:-latest}/$(uname -m)
 work=$(mktemp -d)
-for f in runsc containerd-shim-runsc-v1; do
-  curl -fsSL -o "$work/$f" "$base/$f"
-  curl -fsSL -o "$work/$f.sha512" "$base/$f.sha512"
-  (cd "$work" && sha512sum -c "$f.sha512")
-  chmod 755 "$work/$f"
-  docker cp -q "$work/$f" "$node:/usr/local/bin/$f"
-done
+curl -fsSL --remote-name-all --output-dir "$work" "$base/gvisor.tar.bz2" "$base/gvisor.tar.bz2.sha512"
+(cd "$work" && sha512sum -c gvisor.tar.bz2.sha512)
+mkdir "$work/bin" && tar -xjf "$work/gvisor.tar.bz2" -C "$work/bin"
+docker cp -q "$work/bin/." "$node:/usr/local/bin/"   # runsc, its containerd shim and helper programs
 docker exec "$node" bash -c '
   if grep -q "^version = 3" /etc/containerd/config.toml; then plugin=io.containerd.cri.v1.runtime
   else plugin=io.containerd.grpc.v1.cri; fi

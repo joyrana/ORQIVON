@@ -2,7 +2,11 @@
   "realm": "orqivon",
   "enabled": true,
   "sslRequired": "none",
-  "groups": [{ "name": "dev" }],
+  "groups": [
+    {
+      "name": "dev"
+    }
+  ],
   "users": [
     {
       "username": "sam",
@@ -11,8 +15,34 @@
       "emailVerified": true,
       "firstName": "Sam",
       "lastName": "Lee",
-      "groups": ["/dev"],
-      "credentials": [{ "type": "password", "value": "sam", "temporary": false }]
+      "groups": [
+        "/dev"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "sam",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "kim",
+      "enabled": true,
+      "email": "kim@example.com",
+      "emailVerified": true,
+      "firstName": "Kim",
+      "lastName": "Lee",
+      "groups": [
+        "/dev"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "kim",
+          "temporary": false
+        }
+      ]
     }
   ],
   "clients": [
@@ -22,13 +52,19 @@
       "publicClient": false,
       "secret": "for-tests-only",
       "standardFlowEnabled": true,
-      "redirectUris": ["http://testserver/api/v1/auth/oidc/keycloak/callback"],
+      "redirectUris": [
+        "http://testserver/api/v1/auth/oidc/keycloak/callback"
+      ],
       "protocolMappers": [
         {
           "name": "groups",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-group-membership-mapper",
-          "config": { "claim.name": "groups", "full.path": "false", "id.token.claim": "true" }
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true"
+          }
         }
       ]
     },
@@ -36,7 +72,9 @@
       "clientId": "http://testserver/api/v1/auth/saml/keycloak/metadata",
       "protocol": "saml",
       "frontchannelLogout": true,
-      "redirectUris": ["http://testserver/api/v1/auth/saml/keycloak/acs"],
+      "redirectUris": [
+        "http://testserver/api/v1/auth/saml/keycloak/acs"
+      ],
       "attributes": {
         "saml.assertion.signature": "true",
         "saml.server.signature": "true",
@@ -52,19 +90,32 @@
           "name": "email",
           "protocol": "saml",
           "protocolMapper": "saml-user-property-mapper",
-          "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" }
+          "config": {
+            "user.attribute": "email",
+            "attribute.name": "email",
+            "attribute.nameformat": "Basic"
+          }
         },
         {
           "name": "name",
           "protocol": "saml",
           "protocolMapper": "saml-user-property-mapper",
-          "config": { "user.attribute": "firstName", "attribute.name": "name", "attribute.nameformat": "Basic" }
+          "config": {
+            "user.attribute": "firstName",
+            "attribute.name": "name",
+            "attribute.nameformat": "Basic"
+          }
         },
         {
           "name": "groups",
           "protocol": "saml",
           "protocolMapper": "saml-group-membership-mapper",
-          "config": { "attribute.name": "groups", "attribute.nameformat": "Basic", "full.path": "false", "single": "true" }
+          "config": {
+            "attribute.name": "groups",
+            "attribute.nameformat": "Basic",
+            "full.path": "false",
+            "single": "true"
+          }
         }
       ]
     }
