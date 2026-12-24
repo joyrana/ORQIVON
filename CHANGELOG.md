@@ -5,7 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+The first published release.
+
+**Before you rely on it:** no AI model has been measured end to end yet, the TrustGraph integration has
+only been tested against simulated responses, and there has been no independent penetration test. See the
+[AI system card](https://github.com/joyrana/ORQIVON/blob/main/docs/compliance/ai-system-card.md) and
+[threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
+
 ### Added
+- Knowledge graph on an SDLC ontology: traceability, impact and gap queries, with optional
+  [TrustGraph](https://trustgraph.ai) for questions in plain language.
+- Domain packs that give the business analyst agent reference knowledge, starting with equities.
 - Open-source project files: contributing guide with DCO sign-off, code of conduct, security
   policy, support, governance and trademark notes, issue and pull request templates, CODEOWNERS
   and Dependabot.
@@ -39,6 +51,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `orqivon-web`).
 
 ### Fixed
+- Saving a project's limits erased its `model_privacy` setting, which could let a project restricted to
+  self-hosted models use external ones.
+- The web image used an abandoned nginx build with known critical vulnerabilities; it now uses the
+  maintained one.
 - Under load, API requests could wait on each other for a second database connection until they timed
   out. Rate limiting now has its own small pool.
 - Projects with any history could not be deleted: the foreign key from the append-only audit trail
@@ -46,6 +62,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.1.0]
 
-First public version: requirements intake from BRDs and transcripts, backlog, architecture,
+Development version, never published as a release: requirements intake from BRDs and transcripts, backlog, architecture,
 model-backed coding in a sandbox, testing, verification, security gate, release gate and
 deployment through your own pipeline, with human approvals throughout. See the README.
