@@ -1,4 +1,4 @@
-"""File storage against a real S3-compatible server (MinIO) and a real Vault (scripts/services-test.sh)."""
+"""File storage against a real S3-compatible server (SeaweedFS) and a real Vault (scripts/services-test.sh)."""
 
 from __future__ import annotations
 

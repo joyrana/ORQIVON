@@ -1,6 +1,6 @@
 name: Real services
 
-# ORQIVON against real software instead of stand-ins: Keycloak, MinIO and Vault, and the Helm chart on a
+# ORQIVON against real software instead of stand-ins: Keycloak, SeaweedFS (S3) and Vault, and the Helm chart on a
 # real Kubernetes cluster with and without gVisor.
 on:
   schedule:
