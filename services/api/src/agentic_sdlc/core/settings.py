@@ -5,9 +5,9 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
@@ -154,6 +154,12 @@ class Settings(BaseSettings):
     # Model layer
     model_endpoint_url: str | None = None  # OpenAI-compatible endpoint (e.g. vLLM)
     model_endpoint_api_key: str | None = None
+    # The quick way to connect one model: its name as the server lists it. It is used for every task, in
+    # place of the registry's own entries for MODEL_ENDPOINT_URL. For several models, write a registry.
+    model_name: str | None = None
+    model_context_window: int = Field(default=32768, ge=4096)
+    # Unset: a server on this machine or a private network is self-hosted, any other is external.
+    model_endpoint_privacy: Literal["self_hosted", "external"] | None = None
     allow_mock_models: bool = False  # mock provider may be routed to only when explicitly enabled
     # Whether skills may send project content to models on endpoints declared `privacy: external`
     # (hosted APIs). Default: only self-hosted models. Projects can narrow this, never widen it.
@@ -233,6 +239,11 @@ class Settings(BaseSettings):
     max_wall_clock_s: int = 3600
 
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+
+    @field_validator("model_endpoint_privacy", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, v: Any) -> Any:
+        return v or None  # Docker Compose passes a variable nobody set as an empty string
 
     @model_validator(mode="after")
     def _production_guards(self) -> Settings:

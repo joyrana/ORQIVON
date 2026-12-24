@@ -334,15 +334,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - name: Start the stack
-        run: docker compose up -d --build
-      - name: Wait for the web entry point
-        run: |
-          for i in $(seq 1 90); do
-            curl -sf localhost:8080/api/v1/health && exit 0
-            sleep 2
-          done
-          exit 1
+      - name: Try it, as the README says
+        run: ./try.sh
       - name: Drive the 15-step slice through nginx → API → worker → sandbox
         run: |
           mkdir -p var/logs

@@ -6,6 +6,31 @@ Ollama or mlx-lm for self-hosted models, and Azure OpenAI, OpenRouter, Together 
 hosted ones. No model is bundled and none is required: without one, skills fall back to their
 rule-based strategy and every result says so.
 
+## The quick way: one model, by name
+
+Set these on the API and the worker (for Docker Compose, in a `.env` file next to `docker-compose.yml`):
+
+```bash
+MODEL_ENDPOINT_URL=https://models.example.com/v1
+MODEL_NAME=<the name the server lists>
+MODEL_ENDPOINT_API_KEY=...            # if it needs one
+MODEL_CONTEXT_WINDOW=32768            # the default; what the server really allows
+```
+
+That model then does every task, in place of the built-in entries for `MODEL_ENDPOINT_URL`.
+
+- **Hosted services** also need `MODEL_PRIVACY_POLICY=any`, which lets them receive your documents and code.
+  A server counts as hosted unless its address is on this machine or a private network. If yours has a public name but
+  is your own, set `MODEL_ENDPOINT_PRIVACY=self_hosted`.
+- **Costs** show as zero, so spending limits don't apply. Declare the model in a registry (below) with its
+  prices if you need them.
+- **Ollama** cuts prompts to a small default context without saying so. `./try.sh --model <name>` makes a
+  copy of the model with a larger one; do the same if you connect it yourself (`PARAMETER num_ctx 16384`).
+  On Linux, containers reach Ollama only if it listens beyond localhost (`OLLAMA_HOST=0.0.0.0`), so put it
+  behind a firewall.
+
+Use a registry file for several models, a model per task, or prices.
+
 ## Local development: mlx-lm by default, Claude as an option
 
 The shipped registry has two entries for this:

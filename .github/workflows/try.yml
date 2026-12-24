@@ -1,0 +1,41 @@
+name: Try with a model
+
+# ./try.sh --model as a user runs it, with a real but tiny Ollama model: enough to show that the containers
+# reach Ollama and get structured answers. How good models are is measured in models.yml.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - try.sh
+      - docker-compose.yml
+      - .github/workflows/try.yml
+      - services/api/src/agentic_sdlc/models/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Ollama from its pinned image
+        run: |
+          image=$(sed -n 's/^IMAGE=${OLLAMA_IMAGE:-\(.*\)}$/\1/p' scripts/serve-eval-model.sh)
+          id=$(docker create "$image")
+          docker cp "$id:/usr/bin/ollama" /tmp/ollama || docker cp "$id:/bin/ollama" /tmp/ollama
+          sudo install /tmp/ollama /usr/local/bin/ollama
+          sudo docker cp "$id:/usr/lib/ollama" /usr/local/lib/ollama || sudo docker cp "$id:/lib/ollama" /usr/local/lib/ollama
+          docker rm "$id"
+          OLLAMA_HOST=0.0.0.0 nohup ollama serve > /tmp/ollama.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf localhost:11434/api/version && break; sleep 1; done
+      - run: ./try.sh --model qwen2.5:0.5b
+      - run: docker compose exec -T api agentic-sdlc models list
+      - if: failure()
+        run: tail -40 /tmp/ollama.log; docker compose logs --tail 40 api
+      - run: ./try.sh --reset
