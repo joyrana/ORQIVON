@@ -23,7 +23,7 @@ models:
     deployment: { runtime: ollama, notes: "4-bit; CPU" }
     tokenizer: Qwen/Qwen3-4B-Instruct-2507
     context_window: 16384
-    max_output_tokens: 4096
+    max_output_tokens: 8192
     tasks: [extraction, planning, architecture, review, verification, code_generation, code_review,
             test_generation, repair]
     capabilities: [structured_output, instruction_following, code]

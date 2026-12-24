@@ -123,6 +123,14 @@ def _json_text(text: str) -> str:
     return m.group("body") if m else text.strip()
 
 
+def retry_note(problems: list[str]) -> str:
+    shown = "\n".join(f"- {p[:300]}" for p in problems[:20])
+    return (
+        "\n\nYour previous answer was rejected for these reasons. Return a corrected, complete answer:\n"
+        + shown
+    )
+
+
 @dataclass
 class ModelCall:
     """Bound model access for an `llm` strategy execution. Records usage; enforces budgets."""
@@ -134,6 +142,8 @@ class ModelCall:
     budget: BudgetTracker | None
     max_output_tokens: int
     timeout_s: float
+    # Why the previous attempt was rejected; shown to the model with its next request.
+    feedback: list[str] = field(default_factory=list)
 
     def structured(
         self,
@@ -146,6 +156,8 @@ class ModelCall:
     ) -> dict[str, Any]:
         """One model call. `purpose` ("execution"/"retry") labels its usage, by default the attempt's;
         `max_output_tokens` lowers (never raises) the skill's output limit for this call."""
+        if self.feedback:
+            user += retry_note(self.feedback)
         out_limit = min(self.max_output_tokens, max_output_tokens or self.max_output_tokens)
         from agentic_sdlc.models.tokens import estimate_messages
 

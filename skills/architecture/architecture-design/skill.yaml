@@ -1,5 +1,5 @@
 id: architecture-design
-version: 1.0.0
+version: 1.1.0
 name: Architecture design
 description: >-
   Propose design options with trade-offs for requirements in a repository, recommend one, and trace
@@ -57,9 +57,24 @@ output_schema:
           files: { type: array, items: { type: string } }
     recommended_option: { type: string }
     decision_rationale: { type: string }
-    components: { type: array, items: { type: object, required: [name, file, change] } }
+    components:
+      type: array
+      items:
+        type: object
+        required: [name, file, change]
+        properties:
+          name: { type: string }
+          file: { type: string }
+          change: { type: string }
     data_model_changes: { type: array, items: { type: string } }
-    api_contracts: { type: array, items: { type: object } }
+    api_contracts:
+      type: array
+      items:
+        type: object
+        properties:
+          operation: { type: string }
+          change: { type: string }
+          compatibility: { type: string }
     failure_modes: { type: array, items: { type: string } }
     security: { type: array, items: { type: string } }
     testing_strategy: { type: array, items: { type: string } }
@@ -71,4 +86,8 @@ output_schema:
       items:
         type: object
         required: [requirement_key, component, approach]
+        properties:
+          requirement_key: { type: string }
+          component: { type: string }
+          approach: { type: string }
     review_feedback: { type: array, items: { type: string } }

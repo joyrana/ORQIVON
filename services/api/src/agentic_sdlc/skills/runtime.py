@@ -243,6 +243,7 @@ class SkillRuntime:
                         budget=ctx.budget,
                         max_output_tokens=manifest.budgets.max_output_tokens,
                         timeout_s=float(timeout_s),
+                        feedback=prev_errors or [],
                     )
                     if entry
                     else None
