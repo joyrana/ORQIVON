@@ -3,7 +3,8 @@
 #   scripts/serve-eval-model.sh qwen3:4b-instruct
 set -Eeuo pipefail
 MODEL=${1:?usage: serve-eval-model.sh <ollama model>}
-IMAGE=${OLLAMA_IMAGE:-ollama/ollama:latest}
+# Pinned, so that a result can be repeated: Ollama 0.40.25.
+IMAGE=${OLLAMA_IMAGE:-ollama/ollama@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d}
 
 docker run -d --name ollama -p 127.0.0.1:11434:11434 \
   -e OLLAMA_CONTEXT_LENGTH=16384 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_KEEP_ALIVE=-1 "$IMAGE" > /dev/null

@@ -493,15 +493,18 @@ class BugTriage(SkillImplementation):
                 }
             )
         for case in inputs.get("unmapped_failures", []):
+            missed = ", ".join(case.get("criteria") or [])
             defects.append(
                 {
                     "dedup_key": _test_key(case["nodeid"]),
-                    "title": f"Regression: {case['nodeid'][:200]}",
+                    "title": f"Acceptance test fails for {missed}, which is not among the requirements"[:300]
+                    if missed
+                    else f"Regression: {case['nodeid'][:200]}",
                     "severity": "critical",
                     "criterion_key": None,
                     "requirement_key": None,
                     "reproduction_steps": [*repro, f"Failing test: {case['nodeid']}"],
-                    "expected": "existing tests keep passing",
+                    "expected": f"{case['nodeid']} passes" if missed else "existing tests keep passing",
                     "actual": case.get("message") or case["outcome"],
                     "evidence": {"test": case["nodeid"], "commit": inputs["commit"]},
                 }

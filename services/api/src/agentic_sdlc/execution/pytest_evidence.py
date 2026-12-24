@@ -25,7 +25,11 @@ def pytest_runtest_logreport(report):  # type: ignore[no-untyped-def]
     message = ""
     if report.failed and report.longrepr:
         lines = [ln for ln in str(report.longrepr).splitlines() if ln.strip()]
-        message = (lines[-1] if lines else "")[:500]
+        message = (lines[-1] if lines else "")[:200]
+        crash = getattr(report.longrepr, "reprcrash", None)
+        if crash is not None:  # what was expected and what came instead, not only where
+            said = " ".join(ln.strip() for ln in str(crash.message).splitlines()[:6] if ln.strip())
+            message = f"{said[:300]} ({message})"
     record = {
         "nodeid": report.nodeid,
         "outcome": report.outcome if report.when == "call" else "error",

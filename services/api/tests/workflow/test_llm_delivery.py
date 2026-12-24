@@ -225,6 +225,32 @@ def test_a_repair_that_fails_is_told_why_and_does_not_pile_up_defects(
     assert {d["fixed_in_attempt"] for d in found if d["criterion_key"] != "FR-001-AC2"} == {2}
 
 
+def test_a_failing_test_for_a_missed_requirement_goes_back_to_the_developer(
+    client: TestClient, project: dict, model_server: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not to regression, which used to call the tests flaky."""
+    from agentic_sdlc.workflows import stages_build
+
+    real = stages_build.scope_criteria
+    monkeypatch.setattr(
+        stages_build, "scope_criteria", lambda db, r: [c for c in real(db, r) if c["key"] != "FR-001-AC2"]
+    )
+    monkeypatch.setattr("agentic_sdlc.skills_impl.delivery.suite_policy", lambda *a: [])
+    ctx = setup_project(client, project)
+    pid = ctx["pid"]
+    run_id = start(client, ctx)
+    decide(client, pid, pending(client, pid, "reviewer")[0]["id"], "approved", "reviewer")
+    drain()
+    decide(client, pid, pending(client, pid)[0]["id"], "approved", "owner")
+    drain()
+    r = run(client, pid, run_id)
+    assert r["counters"]["attempt"] == 2, r["outcome"].get("escalation")
+    (d,) = client.get(f"/api/v1/projects/{pid}/defects?run_id={run_id}", headers=H("qa")).json()
+    assert d["title"].startswith("Acceptance test fails for FR-001-AC2")
+    assert "title" in d["actual"] and "Error" in d["actual"]
+    assert d["status"] == "verified"
+
+
 def test_no_model_means_no_generated_suite_and_an_honest_block(
     client: TestClient, project: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:

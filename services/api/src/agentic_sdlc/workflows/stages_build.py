@@ -394,6 +394,12 @@ def qa_tests(state: DeliveryState) -> DeliveryState:
     return {"outcome": "ok"}
 
 
+def _unclaimed_failures(tr: TestRun, in_scope: set[str]) -> list[dict[str, Any]]:
+    """Failing tests that no criterion in scope answers for: existing tests, and acceptance tests for a
+    requirement that was missed in the documents."""
+    return [c for c in tr.cases if c["outcome"] != "passed" and not in_scope & set(c.get("criteria") or [])]
+
+
 @node("ba_verification")
 def ba_verification(state: DeliveryState) -> DeliveryState:
     with stage(state["run_id"], "ba_verification") as (db, run, budget):
@@ -445,7 +451,7 @@ def ba_verification(state: DeliveryState) -> DeliveryState:
                 VerificationResult.run_id == run.id, VerificationResult.attempt == attempt
             )
         ).all()
-        unmapped = [c for c in tr.cases if c["outcome"] != "passed" and not c.get("criteria")]
+        unmapped = _unclaimed_failures(tr, {c["key"] for c in criteria})
         failed = any(v.status == "failed" for v in verdicts) or bool(unmapped) or tr.status == "error"
         run.outcome = {
             **run.outcome,
@@ -488,7 +494,7 @@ def create_defects(state: DeliveryState) -> DeliveryState:
             }
             for v, c in verdicts
         ]
-        unmapped = [c for c in tr.cases if c["outcome"] != "passed" and not c.get("criteria")]
+        unmapped = _unclaimed_failures(tr, set(criteria))
         triage = SkillRuntime().execute(
             "bug-triage",
             {
