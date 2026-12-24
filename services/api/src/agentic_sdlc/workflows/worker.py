@@ -266,6 +266,17 @@ def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
     from agentic_sdlc.models.registry import get_registry
     from agentic_sdlc.skills.registry import get_skill_registry
 
+    # Before the start-up work: the kernel drops a signal that a container's first process does not handle
+    # yet, and a worker replaced while it starts would go on taking jobs until it is killed during one.
+    stop = False
+
+    def _stop(*_: object) -> None:
+        nonlocal stop
+        stop = True
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
     with scope() as db:
         get_skill_registry().sync_to_db(db)
         get_registry().sync_to_db(db)
@@ -278,14 +289,6 @@ def run_worker(*, once: bool = False, poll_s: float = 1.0) -> None:
     if once:
         drain()
         return
-    stop = False
-
-    def _stop(*_: object) -> None:
-        nonlocal stop
-        stop = True
-
-    signal.signal(signal.SIGTERM, _stop)
-    signal.signal(signal.SIGINT, _stop)
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
     started = utcnow()
     jobs_done = 0

@@ -85,6 +85,7 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 - Every read of a stored file checks that its content matches its hash.
 
 ### Fixed
+- A worker told to stop while it was still starting went on taking jobs until it was killed in the middle of one.
 - The architecture step no longer requires fields its schema does not define, which stopped real models. A skill whose
   schema does so no longer loads.
 - Every agent tells the model why its last answer was rejected, and Python that does not parse goes back to it.

@@ -37,6 +37,10 @@ Each server then keeps its own copies of repositories, and brings them up to dat
 needs them. Work the agents have not pushed yet goes to S3 as small Git bundles, so another worker can carry on
 if one stops. The built-in staging is put back from the release artifact.
 
+Choose this before your first delivery. Changing over later does not move what is on the shared disk: finish or
+cancel open deliveries first, and expect to register sample repositories again. Repositories on your Git host are
+fetched afresh.
+
 - The first use of a large repository on a new server waits for a clone. Keep the directories if you can.
 - If a remote's history is rewritten during a run, the host must still hand out the old commit, or the run stops.
 - The offline advisory mirror (`advisories.enabled` in the chart) still needs the shared volume.

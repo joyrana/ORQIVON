@@ -53,10 +53,11 @@ install() {
     -f infrastructure/kind/values.yaml "$@" --wait --timeout 6m
 }
 deliver() {
-  k port-forward svc/asw-agentic-sdlc-web 18080:8080 >/dev/null & forward=$!
+  # Not through k(): killing a function in the background leaves its kubectl running.
+  kubectl --context "kind-$CLUSTER" -n "$NS" port-forward svc/asw-agentic-sdlc-web 18080:8080 >/dev/null & forward=$!
   for _ in $(seq 1 30); do curl -sf localhost:18080/api/v1/ready && break; sleep 2; done
   python3 scripts/smoke_slice.py --base-url http://localhost:18080 --timeout 600
-  kill "$forward"; forward=
+  kill "$forward"; wait "$forward" 2>/dev/null || true; forward=
 }
 
 install
