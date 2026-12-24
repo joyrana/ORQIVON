@@ -1,0 +1,45 @@
+# Open models measured by .github/workflows/models.yml. They are small enough for a free CI runner
+# (4 CPUs, 16 GB, no GPU), served by Ollama. Results: docs/testing/model-results.md.
+#
+# This is a model registry (MODEL_REGISTRY_PATH) for measuring only. For a deployment, start from
+# services/api/src/agentic_sdlc/config/models.yaml.
+endpoints:
+  - name: default
+    base_url_env: MODEL_ENDPOINT_URL
+    auth: none
+    privacy: self_hosted
+    timeout_scale: 12  # CPU only: a few tokens per second
+    stream: true
+
+models:
+  - &qwen3
+    model_id: qwen3-4b
+    provider: openai_compatible
+    served_model_name: qwen3:4b-instruct
+    revision: ollama
+    family: qwen3
+    license: Apache-2.0
+    license_verified: false
+    deployment: { runtime: ollama, notes: "4-bit; CPU" }
+    tokenizer: Qwen/Qwen3-4B-Instruct-2507
+    context_window: 16384
+    max_output_tokens: 4096
+    tasks: [extraction, planning, architecture, review, verification, code_generation, code_review,
+            test_generation, repair]
+    capabilities: [structured_output, instruction_following, code]
+    privacy: self_hosted
+    pricing: { input_per_1k_usd: 0.0, output_per_1k_usd: 0.0 }
+    benchmarks: {}
+    priority: 50
+  - <<: *qwen3
+    model_id: qwen2.5-7b
+    served_model_name: qwen2.5:7b-instruct
+    family: qwen2.5
+    tokenizer: Qwen/Qwen2.5-7B-Instruct
+    priority: 40
+  - <<: *qwen3
+    model_id: qwen2.5-coder-7b
+    served_model_name: qwen2.5-coder:7b
+    family: qwen2.5-coder
+    tokenizer: Qwen/Qwen2.5-Coder-7B-Instruct
+    priority: 60
