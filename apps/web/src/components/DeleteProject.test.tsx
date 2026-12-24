@@ -7,7 +7,7 @@ import { DeleteProject } from "./DeleteProject";
 
 const auth = { roles: ["project_owner"], admin: false };
 vi.mock("../auth", () => ({
-  useAuth: () => ({ rolesIn: () => auth.roles, me: { is_admin: auth.admin } }),
+  useAuth: () => ({ can: () => auth.roles.includes("project_owner"), me: { is_admin: auth.admin } }),
 }));
 
 function renderFor(deletion_due_at: string | null) {

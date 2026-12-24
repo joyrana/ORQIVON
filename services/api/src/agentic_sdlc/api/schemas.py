@@ -42,6 +42,8 @@ class MeOut(BaseModel):
     display_name: str
     is_admin: bool
     project_roles: dict[str, list[str]]
+    # What those roles allow with this sign-in; `approve.<gate>` for the approvals they can decide.
+    project_permissions: dict[str, list[str]]
 
 
 class SystemInfo(BaseModel):

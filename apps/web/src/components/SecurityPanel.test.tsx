@@ -5,7 +5,7 @@ import { lightTheme } from "../theme";
 import { SecurityPanel, type SecurityScanT } from "./SecurityPanel";
 
 const roles = { current: ["release_approver"] };
-vi.mock("../auth", () => ({ useAuth: () => ({ rolesIn: () => roles.current }) }));
+vi.mock("../auth", () => ({ useAuth: () => ({ can: () => roles.current.includes("release_approver") }) }));
 
 const finding = {
   scanner: "code",

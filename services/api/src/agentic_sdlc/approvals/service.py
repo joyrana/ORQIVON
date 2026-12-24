@@ -7,6 +7,7 @@ Guarantees (each covered by tests):
 - The author of the latest human revision of an artifact cannot approve it (separation of duties).
 - Rejections and change requests require a comment.
 - Production release approval is refused while production deployment is disabled by policy.
+- Where a gate asks for several approvals, they come from different people; any refusal settles it.
 - A request is decided at most once; the workflow resumes from a deduplicated job and re-reads the
   decision from the database rather than trusting the resume payload.
 """
@@ -21,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agentic_sdlc.audit import service as audit
+from agentic_sdlc.auth.custom import gate_rule
 from agentic_sdlc.auth.service import Principal, ensure_writable
 from agentic_sdlc.core.db import utcnow
 from agentic_sdlc.core.errors import (
@@ -45,12 +47,6 @@ from agentic_sdlc.orm import (
 )
 from agentic_sdlc.workflows import jobs
 
-GATE_ROLES: dict[str, list[str]] = {
-    "architecture": ["reviewer", "project_owner"],
-    "implementation_scope": ["project_owner"],
-    "release_staging": ["release_approver"],
-    "release_production": ["release_approver"],
-}
 SEPARATION_OF_DUTIES = {"architecture", "implementation_scope"}
 DECISIONS = {"approved", "rejected", "changes_requested"}
 APPROVAL_TTL = timedelta(days=7)
@@ -128,6 +124,7 @@ def ensure_request(
         )
     ):
         old.status = "stale"
+    rule = gate_rule(gate)
     req = ApprovalRequest(
         project_id=project_id,
         run_id=run_id,
@@ -137,7 +134,8 @@ def ensure_request(
         artifact_id=artifact_id,
         artifact_version=version,
         content_hash=digest,
-        required_roles=GATE_ROLES[gate],
+        required_roles=rule.roles,
+        required_approvals=rule.approvals,
         status="pending",
         policy_checks=policy_checks or [],
         expires_at=utcnow() + APPROVAL_TTL,
@@ -180,8 +178,21 @@ def latest_request(db: Session, run_id: uuid.UUID, gate: str) -> ApprovalRequest
     )
 
 
+def decisions_for(db: Session, request_id: uuid.UUID) -> list[ApprovalDecision]:
+    return list(
+        db.scalars(
+            select(ApprovalDecision)
+            .where(ApprovalDecision.request_id == request_id)
+            .order_by(ApprovalDecision.created_at, ApprovalDecision.id)
+        )
+    )
+
+
 def decision_for(db: Session, request_id: uuid.UUID) -> ApprovalDecision | None:
-    return db.scalar(select(ApprovalDecision).where(ApprovalDecision.request_id == request_id))
+    """The decision that settled the request (the last one, when several people have to approve)."""
+    req = db.get(ApprovalRequest, request_id)
+    found = decisions_for(db, request_id)
+    return found[-1] if found and req is not None and req.status != "pending" else None
 
 
 def mfa_missing(principal: Principal, gate: str) -> bool:
@@ -210,6 +221,8 @@ def decide(
     project = db.get(Project, req.project_id)
     if project is not None:
         ensure_writable(project)
+    # Two people deciding at once must count one after the other.
+    db.refresh(req, with_for_update=True)
     if req.status != "pending":
         raise Conflict(f"approval request is {req.status}", details={"status": req.status})
     if req.expires_at is not None and req.expires_at < utcnow():
@@ -243,6 +256,10 @@ def decide(
             details={"gate": req.gate, "max_age_minutes": get_settings().approval_mfa_max_age_minutes},
         )
 
+    earlier = decisions_for(db, req.id)
+    if decision == "approved" and any(d.approver_id == principal.user_id for d in earlier):
+        raise Conflict("you have already approved this; another person must")
+
     record = ApprovalDecision(
         request_id=req.id,
         approver_id=principal.user_id,
@@ -252,12 +269,16 @@ def decide(
         content_hash_at_decision=digest,
     )
     db.add(record)
-    req.status = decision
-    req.resulting_transition = {
-        "approved": "continue",
-        "rejected": "cancel_run",
-        "changes_requested": "revise",
-    }[decision]
+    # Anyone's "no" settles it; a "yes" does once enough different people have said it.
+    approvals_so_far = len(earlier) + 1
+    settled = decision != "approved" or approvals_so_far >= req.required_approvals
+    if settled:
+        req.status = decision
+        req.resulting_transition = {
+            "approved": "continue",
+            "rejected": "cancel_run",
+            "changes_requested": "revise",
+        }[decision]
     db.flush()
     audit.record(
         db,
@@ -275,9 +296,24 @@ def decide(
             "content_hash": digest,
             "role": record.approver_role,
             "comment": comment[:500],
+            "approval": f"{approvals_so_far} of {req.required_approvals}" if decision == "approved" else None,
             "mfa_at": principal.mfa_at.isoformat() if principal.mfa_at else None,
         },
     )
+    if not settled:
+        events.emit(
+            db,
+            type="approval.partial",
+            project_id=req.project_id,
+            run_id=req.run_id,
+            payload={
+                "request_id": str(req.id),
+                "gate": req.gate,
+                "approvals": approvals_so_far,
+                "required_approvals": req.required_approvals,
+            },
+        )
+        return record
     events.emit(
         db,
         type="approval.decided",

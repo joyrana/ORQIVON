@@ -23,6 +23,11 @@ oidc_providers:
     scopes: [openid, email, profile, groups]
     auto_provision: false             # only users provisioned over SCIM may sign in
 
+# saml_providers:                      # see docs/operations/identity.md#saml
+#   - name: adfs
+#     display_name: Company sign-in
+#     idp_metadata_file: /etc/agentic-sdlc/idp.xml
+
 group_roles:
   - group: asw-administrators
     admin: true

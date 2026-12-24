@@ -55,8 +55,6 @@ function TestRunner({ projectId, repositoryId }: { projectId: string; repository
 
 type GitConnection = { name: string; provider: string; host: string; operations: string[] };
 
-const ROLES = ["project_owner", "engineer", "reviewer", "qa", "release_approver", "auditor"];
-
 const useStyles = makeStyles({
   section: {
     marginBottom: tokens.spacingVerticalXXL,
@@ -109,7 +107,7 @@ function LimitsForm({ projectId }: { projectId: string }) {
   const s = useStyles();
   const qc = useQueryClient();
   const { project } = useOutletContext<Schemas["ProjectSummary"]>();
-  const { rolesIn } = useAuth();
+  const { can } = useAuth();
   const [values, setValues] = useState<Record<string, string>>(
     Object.fromEntries(Object.entries(project.limits ?? {}).map(([k, v]) => [k, String(v)])),
   );
@@ -126,7 +124,7 @@ function LimitsForm({ projectId }: { projectId: string }) {
       ),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["project", projectId] }),
   });
-  const canEdit = rolesIn(projectId).includes("project_owner");
+  const canEdit = can(projectId, "project.update");
   return (
     <section className={s.section} aria-labelledby="limits-h">
       <Text as="h2" id="limits-h" size={400} weight="semibold">
@@ -171,8 +169,8 @@ const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 function SecurityForm({ projectId }: { projectId: string }) {
   const s = useStyles();
   const qc = useQueryClient();
-  const { rolesIn } = useAuth();
-  const canEdit = rolesIn(projectId).includes("project_owner");
+  const { can } = useAuth();
+  const canEdit = can(projectId, "security.manage");
   const q = useQuery({
     queryKey: ["project", projectId, "security-config"],
     queryFn: () =>
@@ -283,8 +281,9 @@ function SecurityForm({ projectId }: { projectId: string }) {
 export function ProjectSettings() {
   const s = useStyles();
   const { projectId = "" } = useParams();
-  const { rolesIn } = useAuth();
-  const canManage = rolesIn(projectId).includes("project_owner");
+  const { can } = useAuth();
+  const canManage = can(projectId, "repository.manage");
+  const canStaff = can(projectId, "project.members.manage");
   const qc = useQueryClient();
   const path = { params: { path: { project_id: projectId } } };
   const members = useQuery({
@@ -294,6 +293,22 @@ export function ProjectSettings() {
   const repos = useQuery({
     queryKey: ["project", projectId, "repositories"],
     queryFn: () => unwrap(api.GET("/api/v1/projects/{project_id}/repositories", path)),
+  });
+  const policy = useQuery({
+    queryKey: ["access-policy"],
+    queryFn: () => unwrap(api.GET("/api/v1/access-policy")),
+  });
+  const removeMember = useMutation({
+    mutationFn: ({ user_id, role }: { user_id: string; role: string }) =>
+      unwrap(
+        api.DELETE("/api/v1/projects/{project_id}/members/{user_id}/{role}", {
+          params: { path: { project_id: projectId, user_id, role } },
+        }),
+      ),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["project", projectId, "members"] });
+      void qc.invalidateQueries({ queryKey: ["me"] });
+    },
   });
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("engineer");
@@ -382,12 +397,24 @@ export function ProjectSettings() {
                   <TableCell>{m.display_name}</TableCell>
                   <TableCell>{m.email}</TableCell>
                   <TableCell>{m.role.replace(/_/g, " ")}</TableCell>
+                  <TableCell>
+                    {canStaff && (
+                      <Button
+                        size="small"
+                        aria-label={`Remove ${m.display_name} as ${m.role.replace(/_/g, " ")}`}
+                        disabled={removeMember.isPending}
+                        onClick={() => removeMember.mutate({ user_id: m.user_id, role: m.role })}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
-        {canManage && (
+        {canStaff && (
           <form
             className={s.form}
             onSubmit={(e) => {
@@ -404,9 +431,9 @@ export function ProjectSettings() {
                 selectedOptions={[role]}
                 onOptionSelect={(_, d) => setRole(d.optionValue ?? "engineer")}
               >
-                {ROLES.map((r) => (
-                  <Option key={r} value={r}>
-                    {r.replace(/_/g, " ")}
+                {(policy.data?.roles ?? []).map((r) => (
+                  <Option key={r.name} value={r.name}>
+                    {r.name.replace(/_/g, " ")}
                   </Option>
                 ))}
               </Dropdown>
@@ -417,6 +444,7 @@ export function ProjectSettings() {
           </form>
         )}
         {add.error && <ErrorNotice error={add.error} />}
+        {removeMember.error && <ErrorNotice error={removeMember.error} />}
       </section>
       <section className={s.section} aria-labelledby="repos-h">
         <Text as="h2" id="repos-h" size={400} weight="semibold">

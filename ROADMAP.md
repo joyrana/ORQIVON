@@ -10,13 +10,10 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 
 ## Next: ready to scale
 - Repository copies without a shared volume
-- Administration pages: users, roles, tokens and the workspace audit trail
 - Load tests, published capacity figures and service-level targets
 - Traceability view and domain packs in the web app
 
 ## Later
-- Custom roles and approval rules as policy
-- Native SAML (today: [through a broker](docs/operations/identity.md#saml))
 - Accessibility checks against WCAG 2.1 AA, and translations
 
 ## Help wanted

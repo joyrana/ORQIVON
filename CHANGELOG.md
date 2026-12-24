@@ -12,6 +12,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Signed webhooks for workflow events (`webhooks:` in `INTEGRATIONS_FILE`).
 - Integration credentials can come from files (`NAME_FILE`, `SECRETS_DIR`, Helm `secretFiles`) and are read
   on every use, so rotating them needs no restart.
+- SAML 2.0 sign-in (`saml_providers` in the identity file).
+- Custom roles, and approval gates that need several people (`POLICY_FILE`).
+- An Administration page and `/api/v1/admin` endpoints for people, API tokens and the audit trail.
+- Project owners can remove members in the project settings.
 - Hourly hash-chained seals over the audit trail, and `agentic-sdlc audit-verify` to check them.
 
 ### Changed
@@ -19,6 +23,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - The audit export could skip an event if a longer-running transaction recorded a later one first.
+
+### Security
+- A single sign-on can only be finished in the browser that started it. Before, an attacker could trick
+  someone into being signed in to the attacker's account.
 
 ## [0.2.0] - 2026-12-23
 

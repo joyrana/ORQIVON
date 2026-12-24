@@ -94,6 +94,8 @@ class ApprovalOut(BaseModel):
     artifact_version: int
     content_hash: str
     required_roles: list[str]
+    required_approvals: int
+    approvals_given: int
     status: str
     expires_at: datetime | None
     created_at: datetime
@@ -195,6 +197,7 @@ def cancel(
 
 def _approval_out(db: DB, principal: CurrentPrincipal, req: ApprovalRequest) -> ApprovalOut:
     reason: str | None = None
+    given = approvals.decisions_for(db, req.id)
     if req.status != "pending":
         reason = f"request is {req.status}"
     elif principal.scope != "full":
@@ -207,6 +210,8 @@ def _approval_out(db: DB, principal: CurrentPrincipal, req: ApprovalRequest) -> 
         _, _, author = approvals.current_artifact(db, req.artifact_type, req.artifact_id)
         if req.gate in approvals.SEPARATION_OF_DUTIES and author == principal.user_id:
             reason = "you authored this revision"
+        elif any(d.approver_id == principal.user_id for d in given):
+            reason = "you have already approved this"
     d = approvals.decision_for(db, req.id)
     decision = None
     if d is not None:
@@ -229,6 +234,8 @@ def _approval_out(db: DB, principal: CurrentPrincipal, req: ApprovalRequest) -> 
         artifact_version=req.artifact_version,
         content_hash=req.content_hash,
         required_roles=req.required_roles,
+        required_approvals=req.required_approvals,
+        approvals_given=sum(d.decision == "approved" for d in given),
         status=req.status,
         expires_at=req.expires_at,
         created_at=req.created_at,

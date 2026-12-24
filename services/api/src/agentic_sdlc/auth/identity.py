@@ -1,4 +1,4 @@
-"""Identity configuration: OIDC providers and directory-group → role mapping.
+"""Identity configuration: OIDC and SAML providers and directory-group → role mapping.
 
 Declared in the file `IDENTITY_CONFIG_FILE` points to (see
 `infrastructure/config/identity.example.yaml`). Client secrets come only from environment variables.
@@ -30,14 +30,13 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from agentic_sdlc.auth.custom import role_names
 from agentic_sdlc.core.settings import get_settings
-
-PROJECT_ROLES = ("project_owner", "engineer", "reviewer", "qa", "release_approver", "auditor")
 
 
 class OidcProvider(BaseModel):
@@ -85,6 +84,69 @@ class OidcProvider(BaseModel):
         return self
 
 
+class SamlProvider(BaseModel):
+    """A SAML 2.0 identity provider. Give its metadata file, or entity id, sign-in URL and certificates."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+    display_name: str
+    idp_metadata_file: str | None = None
+    idp_entity_id: str | None = None
+    idp_sso_url: str | None = None
+    idp_certificates: list[str] = Field(default_factory=list)  # PEM or base64; several while rotating
+    sp_entity_id: str | None = None  # default: the metadata URL
+    # Optional key pair: signs our requests and decrypts encrypted assertions.
+    sp_certificate: str | None = None
+    sp_key_env: str | None = None
+    require_encryption: bool = False
+    name_id_format: str = "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent"
+    email_attribute: str | None = "email"  # null: the NameID is the email address
+    name_attribute: str | None = "name"
+    groups_attribute: str | None = "groups"
+    allowed_email_domains: list[str] = Field(default_factory=list)  # empty: any domain
+    auto_provision: bool = True
+    link_by_email: bool = False
+    # AuthnContextClassRef values that prove a second factor.
+    mfa_contexts: list[str] = Field(
+        default_factory=lambda: [
+            "https://refeds.org/profile/mfa",
+            "http://schemas.microsoft.com/claims/multipleauthn",
+        ]
+    )
+
+    # The names finish_login reads the normalised attributes under.
+    email_claim: ClassVar[str] = "email"
+    name_claim: ClassVar[str] = "name"
+    # SAML has no email_verified; trusting the provider for its own domain is the operator's decision.
+    require_email_verified: ClassVar[bool] = False
+
+    @property
+    def groups_claim(self) -> str | None:
+        return "groups" if self.groups_attribute else None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return OidcProvider._name(v)
+
+    @model_validator(mode="after")
+    def _idp(self) -> SamlProvider:
+        if not self.idp_metadata_file and not (
+            self.idp_entity_id and self.idp_sso_url and self.idp_certificates
+        ):
+            raise ValueError("give idp_metadata_file, or idp_entity_id, idp_sso_url and idp_certificates")
+        if self.idp_sso_url and not self.idp_sso_url.startswith(
+            ("https://", *get_settings().oidc_insecure_http_issuers)
+        ):
+            raise ValueError("idp_sso_url must be https")
+        if bool(self.sp_key_env) != bool(self.sp_certificate):
+            raise ValueError("sp_certificate and sp_key_env go together")
+        if self.require_encryption and not self.sp_key_env:
+            raise ValueError("require_encryption needs sp_certificate and sp_key_env")
+        return self
+
+
 class GroupRole(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -97,8 +159,8 @@ class GroupRole(BaseModel):
     def _target(self) -> GroupRole:
         if self.admin == bool(self.project or self.role):
             raise ValueError("a group mapping grants either admin: true, or a project and role")
-        if not self.admin and (not self.project or self.role not in PROJECT_ROLES):
-            raise ValueError(f"project mappings need a project key and a role in {PROJECT_ROLES}")
+        if not self.admin and (not self.project or self.role not in role_names()):
+            raise ValueError(f"project mappings need a project key and a role in {role_names()}")
         return self
 
 
@@ -106,17 +168,21 @@ class IdentityConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     oidc_providers: list[OidcProvider] = Field(default_factory=list)
+    saml_providers: list[SamlProvider] = Field(default_factory=list)
     group_roles: list[GroupRole] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _unique(self) -> IdentityConfig:
-        names = [p.name for p in self.oidc_providers]
+        names = [p.name for p in self.oidc_providers] + [p.name for p in self.saml_providers]
         if len(names) != len(set(names)):
-            raise ValueError("duplicate OIDC provider name")
+            raise ValueError("duplicate sign-in provider name")
         return self
 
     def provider(self, name: str) -> OidcProvider | None:
         return next((p for p in self.oidc_providers if p.name == name), None)
+
+    def saml(self, name: str) -> SamlProvider | None:
+        return next((p for p in self.saml_providers if p.name == name), None)
 
 
 @lru_cache(maxsize=1)

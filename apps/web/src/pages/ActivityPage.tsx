@@ -116,8 +116,7 @@ const EVENT_TEXT: Record<string, (p: Record<string, unknown>) => string> = {
 export function ActivityPage() {
   const s = useStyles();
   const { projectId = "" } = useParams();
-  const { rolesIn } = useAuth();
-  const roles = rolesIn(projectId);
+  const { can } = useAuth();
   const runs = useRuns(projectId);
   const [selected, setSelected] = useState<string | undefined>();
   const runId = selected ?? runs.data?.[0]?.id;
@@ -135,10 +134,8 @@ export function ActivityPage() {
         description="What each agent did, with which skill and strategy, and what it cost."
         actions={
           <>
-            {(roles.includes("project_owner") || roles.includes("engineer")) && !active && (
-              <StartRun projectId={projectId} />
-            )}
-            {roles.includes("project_owner") && active && r && (
+            {can(projectId, "workflow.start") && !active && <StartRun projectId={projectId} />}
+            {can(projectId, "workflow.cancel") && active && r && (
               <CancelRun projectId={projectId} runId={r.id} />
             )}
           </>

@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     # Sandbox
     # Work-tool integrations (Jira, Azure Boards, Confluence, Slack, Teams): see integrations.worktools.
     integrations_file: Path | None = None
+    # Custom roles and approval rules: see auth.custom.
+    policy_file: Path | None = None
     integrations: str | None = None  # JSON list, alternative to the file
     integrations_insecure_http_hosts: list[str] = Field(default_factory=list)
     # Security scanning of target repositories. Dependency advisories come from a mirrored OSV

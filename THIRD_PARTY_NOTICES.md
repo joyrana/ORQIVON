@@ -8,7 +8,7 @@ component's licence is not on the allow-list in that script.
 Components with an obligation column are weak-copyleft. They are used unmodified, and
 their source is available at the linked upstream location.
 
-## Python runtime dependencies (84)
+## Python runtime dependencies (87)
 
 | Component | Version | Licence | Obligation |
 |---|---|---|---|
@@ -35,6 +35,7 @@ their source is available at the linked upstream location.
 | [httpx](https://github.com/encode/httpx) | 0.29.0 | BSD-3-Clause |  |
 | [httpx2](https://github.com/pydantic/httpx2) | 2.18.1 | BSD-3-Clause |  |
 | [idna](https://github.com/kjd/idna) | 3.22 | BSD-3-Clause |  |
+| [isodate](https://github.com/gweis/isodate/) | 0.7.2 | BSD-3-Clause |  |
 | [jiter](https://github.com/pydantic/jiter) | 0.21.0 | MIT |  |
 | [jmespath](https://github.com/jmespath/jmespath.py) | 1.1.0 | MIT |  |
 | [jsonpatch](https://github.com/stefankoegl/python-json-patch) | 1.49 | BSD-3-Clause |  |
@@ -76,6 +77,7 @@ their source is available at the linked upstream location.
 | [python-docx](https://github.com/python-openxml/python-docx) | 1.2.0 | MIT |  |
 | [python-dotenv](https://github.com/theskumar/python-dotenv) | 1.2.4 | BSD-3-Clause |  |
 | [python-multipart](https://github.com/Kludex/python-multipart) | 0.0.37 | Apache-2.0 |  |
+| [python3-saml](https://github.com/SAML-Toolkits/python3-saml) | 1.16.0 | MIT |  |
 | [PyYAML](https://pyyaml.org/) | 6.0.5 | MIT |  |
 | [referencing](https://github.com/python-jsonschema/referencing) | 0.37.0 | MIT |  |
 | [requests](https://github.com/psf/requests) | 2.34.2 | Apache-2.0 |  |
@@ -94,6 +96,7 @@ their source is available at the linked upstream location.
 | [uuid_utils](https://github.com/aminalaee/uuid-utils) | 1.3.0 | BSD-3-Clause |  |
 | [uvicorn](https://github.com/Kludex/uvicorn) | 0.58.0 | BSD-3-Clause |  |
 | [websockets](https://github.com/python-websockets/websockets) | 17.4 | BSD-3-Clause |  |
+| [xmlsec](https://github.com/xmlsec/python-xmlsec) | 1.3.18 | MIT |  |
 | [xxhash](https://github.com/ifduyue/python-xxhash) | 4.1.0 | BSD-2-Clause |  |
 | [zstandard](https://github.com/indygreg/python-zstandard) | 0.26.0 | BSD-3-Clause |  |
 

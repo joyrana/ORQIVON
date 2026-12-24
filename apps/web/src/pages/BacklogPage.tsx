@@ -95,8 +95,8 @@ function fmtDuration(s: number): string {
 export function BacklogPage() {
   const s = useStyles();
   const { projectId = "" } = useParams();
-  const { rolesIn } = useAuth();
-  const canEdit = rolesIn(projectId).some((r) => r === "project_owner" || r === "engineer");
+  const { can } = useAuth();
+  const canEdit = can(projectId, "backlog.edit");
   const qc = useQueryClient();
   const [view, setView] = useState<"tree" | "board">("tree");
   const backlog = useQuery({

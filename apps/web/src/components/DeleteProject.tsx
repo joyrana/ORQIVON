@@ -30,7 +30,7 @@ export function DeleteProject({ projectId }: { projectId: string }) {
   const s = useStyles();
   const qc = useQueryClient();
   const { project } = useOutletContext<Schemas["ProjectSummary"]>();
-  const { me, rolesIn } = useAuth();
+  const { me, can } = useAuth();
   const [typed, setTyped] = useState("");
   const path = { project_id: projectId };
   const refresh = () => {
@@ -52,7 +52,7 @@ export function DeleteProject({ projectId }: { projectId: string }) {
     onSuccess: refresh,
   });
 
-  if (!me?.is_admin && !rolesIn(projectId).includes("project_owner")) return null;
+  if (!me?.is_admin && !can(projectId, "project.delete")) return null;
   const due = project.deletion_due_at;
   return (
     <section className={s.section} aria-labelledby="delete-h">

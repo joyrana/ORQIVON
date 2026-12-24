@@ -86,16 +86,57 @@ The ID token must prove two things, and approval is refused if either is missing
 
 ## SAML
 
-ORQIVON speaks OpenID Connect, not SAML. If your identity provider only offers SAML, put a broker in between:
+ORQIVON can also be a SAML 2.0 service provider. Prefer OpenID Connect if your provider offers both. In the
+file `IDENTITY_CONFIG_FILE` points to:
 
-1. In [Keycloak](https://www.keycloak.org/), add your provider as a SAML v2.0 identity provider in a realm.
-2. In that realm, create a confidential OpenID Connect client with ORQIVON's redirect URI (above).
-3. Map the SAML attributes for email, name and groups to the `email`, `name` and `groups` claims.
-4. Declare the realm as ORQIVON's provider: `issuer: https://<keycloak>/realms/<realm>`.
+```yaml
+saml_providers:
+  - name: adfs
+    display_name: Company sign-in
+    idp_metadata_file: /etc/agentic-sdlc/idp.xml   # or idp_entity_id, idp_sso_url and idp_certificates
+    email_attribute: email          # null if the NameID is the email address
+    name_attribute: name
+    groups_attribute: groups
+    allowed_email_domains: [example.com]
+```
 
-Email must arrive as verified: turn on **Trust Email** for the SAML provider only if it checks addresses.
-For approvals that need MFA, the broker must also pass on `amr` or `acr`. This setup is not part of
-ORQIVON's automated tests.
+Give your provider's administrator `https://<api>/api/v1/auth/saml/adfs/metadata`.
+
+What the provider must send:
+
+- a **signed assertion** (SHA-256 or better), for the audience in our metadata, answering our request;
+- a **lasting NameID** (`persistent`, or an identifier that never changes), because people are recognised by it;
+- the **email** as an attribute. SAML has no "verified" flag, so only connect providers you trust for the
+  domains you list.
+
+Sign-ins that start at the provider (its app tile) are refused; link the tile to
+`https://<api>/api/v1/auth/saml/adfs/login` instead. `sp_certificate` and `sp_key_env` sign our requests and
+decrypt encrypted assertions; `require_encryption` insists on them. For approvals that need MFA, list the
+`AuthnContextClassRef` values that prove it in `mfa_contexts`. Single logout is not supported.
+
+SAML is tested against a signing test provider, not yet against a real product. Try a sign-in before you
+rely on it.
+
+## Custom roles and approval rules
+
+Built-in roles and approvals fit most teams. To change them, point `POLICY_FILE` (Helm: `config.policy`) at a
+copy of [`policy.example.yaml`](../../infrastructure/config/policy.example.yaml):
+
+- **`roles`** adds roles made of permissions. Everyone with a role can read the project. A role with
+  `project.members.manage` can give itself any other, so treat it as an owner.
+- **`approvals`** sets which roles decide a gate and how many different people must approve. One refusal
+  settles it.
+
+Restart the API and worker after a change. A request that is already open keeps the rules it was created
+with. No policy file can let agents or API tokens approve, or let people approve their own revision.
+**Administration → Roles and approvals** shows what is in force.
+
+## Administration
+
+Administrators have an **Administration** page (account menu): find people, deactivate them, make them
+administrators, end their sessions and tokens, link a single sign-on account to an existing person, see
+everyone's API tokens, and search the audit trail. Nobody can remove their own access, and accounts and
+administrator rights that come from the directory are changed there.
 
 ## Roles from directory groups
 

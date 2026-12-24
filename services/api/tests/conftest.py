@@ -40,6 +40,7 @@ TOKENS = {
     "auditor": "dev_auditor",
 }
 EMAILS = {
+    "admin": "admin@example.dev",
     "engineer": "engineer@example.dev",
     "reviewer": "reviewer@example.dev",
     "qa": "qa@example.dev",

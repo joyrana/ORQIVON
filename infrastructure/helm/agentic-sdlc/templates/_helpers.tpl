@@ -63,6 +63,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - name: INTEGRATIONS_FILE
   value: /etc/agentic-sdlc/config/integrations.yaml
 {{- end }}
+{{- if .Values.config.policy }}
+- name: POLICY_FILE
+  value: /etc/agentic-sdlc/config/policy.yaml
+{{- end }}
 {{- if .Values.config.models }}
 - name: MODEL_REGISTRY_PATH
   value: /etc/agentic-sdlc/config/models.yaml

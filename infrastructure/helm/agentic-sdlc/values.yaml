@@ -54,6 +54,7 @@ config:
   gitConnections: ""    # contents of git-connections.yaml
   models: ""            # contents of models.yaml (model registry and endpoints)
   integrations: ""      # contents of integrations.yaml (Jira, Azure Boards, Confluence, Slack, Teams)
+  policy: ""            # contents of policy.yaml (custom roles, approval rules)
 
 # Knowledge graph (docs/decisions/0007-knowledge-graph.md). Traceability queries work with
 # backend "none". With "trustgraph" the graph is also pushed to TrustGraph for GraphRAG and SPARQL.

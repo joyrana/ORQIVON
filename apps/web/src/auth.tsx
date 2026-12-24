@@ -8,7 +8,8 @@ type AuthState = {
   loading: boolean;
   signIn: (token: string) => void;
   signOut: () => void;
-  rolesIn: (projectId: string) => string[];
+  /** Whether this person's roles in the project allow something. The API decides; this only hides buttons. */
+  can: (projectId: string, permission: string) => boolean;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -53,7 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(t);
       },
       signOut,
-      rolesIn: (projectId: string) => me.data?.project_roles[projectId] ?? [],
+      can: (projectId: string, permission: string) =>
+        me.data?.project_permissions[projectId]?.includes(permission) ?? false,
     }),
     [token, me.data, me.isLoading, signOut],
   );

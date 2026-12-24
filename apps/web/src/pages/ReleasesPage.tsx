@@ -101,10 +101,10 @@ export function ReleasesPage() {
 
 function ReleaseCard({ r, projectId }: { r: ReleaseT; projectId: string }) {
   const s = useStyles();
-  const { rolesIn } = useAuth();
+  const { can } = useAuth();
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
-  const isApprover = rolesIn(projectId).includes("release_approver");
+  const isApprover = can(projectId, "approve.release_staging");
   const active = r.deployments.find((d) => d.environment === "staging" && d.status === "succeeded");
   const rollback = useMutation({
     mutationFn: async () => {

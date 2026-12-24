@@ -1,0 +1,13 @@
+# Custom roles and approval rules (docs/operations/identity.md#custom-roles-and-approval-rules).
+# Point POLICY_FILE at a copy. Built-in roles and gates you leave out stay as they are.
+roles:
+  - name: security_lead
+    title: Security lead
+    permissions: [security.manage, security.accept_risk, audit.read]
+
+approvals:
+  architecture:
+    roles: [reviewer, security_lead]
+  release_production:
+    roles: [release_approver]
+    approvals: 2                     # different people
