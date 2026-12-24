@@ -54,4 +54,4 @@ compose exec -T ollama ollama pull "$MODEL" >/dev/null 2>&1
 
 export TRUSTGRAPH_LIVE_URL=http://localhost:8088 TRUSTGRAPH_TOKEN=$IAM_BOOTSTRAP_TOKEN
 cd services/api
-../../.venv/bin/python -m pytest tests/live -v -rs
+../../.venv/bin/python -m pytest tests/live/test_trustgraph_live.py -v -rs

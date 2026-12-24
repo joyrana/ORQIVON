@@ -1,0 +1,60 @@
+name: Real services
+
+# ORQIVON against real software instead of stand-ins: Keycloak, MinIO and Vault, and the Helm chart on a
+# real Kubernetes cluster with and without gVisor.
+on:
+  schedule:
+    - cron: "23 4 * * 4"
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/services.yml
+      - scripts/services-test.sh
+      - scripts/kind-test.sh
+      - infrastructure/helm/**
+      - infrastructure/kind/**
+      - infrastructure/docker/**
+      - services/api/src/agentic_sdlc/auth/**
+      - services/api/src/agentic_sdlc/core/storage.py
+      - services/api/src/agentic_sdlc/core/encryption.py
+      - services/api/src/agentic_sdlc/execution/sandbox.py
+      - services/api/tests/live/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: services-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  services:
+    name: Sign-on, S3 and Vault
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sdlc, POSTGRES_PASSWORD: sdlc, POSTGRES_DB: sdlc_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U sdlc" --health-interval 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql+psycopg://sdlc:sdlc@localhost:5432/sdlc_test
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: scripts/sync-python.sh dev
+      - run: scripts/services-test.sh
+
+  kubernetes:
+    name: Kubernetes and gVisor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free disk space for the images
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - run: scripts/kind-test.sh

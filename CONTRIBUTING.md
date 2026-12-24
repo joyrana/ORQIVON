@@ -4,6 +4,11 @@ Thank you for helping. ORQIVON is open source under the [Apache License 2.0](LIC
 contributions of every size are welcome: bug reports, docs, skills, domain packs, integrations and
 core features.
 
+## Where to start
+
+The [help wanted list](ROADMAP.md#help-wanted) has self-contained pieces of work, each with the files to look
+at and how to tell it is done. Comment on or open an issue so that two people don't do the same one.
+
 ## Before you start
 
 - **Small fixes** (typos, docs, an obvious bug): open a pull request directly.
@@ -52,6 +57,8 @@ Or run everything in containers with `docker compose up --build` (see the README
   follow the format in `services/api/src/agentic_sdlc/knowledge/domains/` and cite a public source
   for every fact. Never contribute material you are not free to share, such as an employer's
   internal documents.
+- **Work you did while employed** may belong to your employer. Check your contract, or get written permission,
+  before you sign off.
 
 ## Developer Certificate of Origin (DCO)
 
