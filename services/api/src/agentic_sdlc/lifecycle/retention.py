@@ -27,6 +27,7 @@ from agentic_sdlc.orm import (
     IdempotencyKey,
     Project,
     Release,
+    RepositoryBranch,
     ToolInvocation,
     WorkflowEvent,
     WorkflowJob,
@@ -135,6 +136,7 @@ def run_maintenance() -> dict[str, int]:
 def referenced_objects(db: Session) -> set[str]:
     keys = set(db.scalars(select(DocumentVersion.storage_key)))
     keys |= set(db.scalars(select(Release.artifact_key)))
+    keys |= set(db.scalars(select(RepositoryBranch.bundle_key)))
     suites = select(WorkflowRun.outcome["acceptance_suite"]["files"]).where(
         WorkflowRun.outcome.has_key("acceptance_suite")
     )

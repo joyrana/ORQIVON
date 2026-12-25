@@ -99,8 +99,9 @@ These run in GitHub Actions every week and when the code behind them changes
 | Sign-in with OpenID Connect and with SAML, and roles from groups | Keycloak 26.4 |
 | File storage over the S3 API | SeaweedFS |
 | File encryption and key rotation | HashiCorp Vault |
-| The Helm chart: install, upgrade, network policy, and all 15 delivery steps | Kubernetes on kind, one node |
-| The same 15 steps with the worker in gVisor | Kubernetes on kind, `runsc` |
+| The Helm chart: install, upgrade, network policy, and all 15 delivery steps | Kubernetes on kind, three nodes |
+| The same with 2 API and 3 worker pods and no shared disk, before and after every pod is replaced | Kubernetes on kind, files in SeaweedFS |
+| The same with the workers in gVisor | Kubernetes on kind, `runsc` |
 | Knowledge graph sync, questions and SPARQL | TrustGraph 3.2.1 |
 | Requirements extraction, and a whole delivery | Open models served by Ollama ([results](testing/model-results.md)) |
 
@@ -112,8 +113,8 @@ These run in GitHub Actions every week and when the code behind them changes
   AWS KMS are tested against fakes that follow their documented APIs, and need one check against the real
   service. Fakes miss things: both ways we wrote to TrustGraph were wrong although every simulated test passed,
   and real models exposed two faults that the scripted model server never did.
-- **A multi-node cluster.** The chart runs on a one-node cluster. Shared `ReadWriteMany` storage, autoscaling
-  and node failure have not been tried, nor the Docker sandbox backend outside a fake daemon.
+- **A production cluster.** The chart runs on a small test cluster. Shared `ReadWriteMany` storage, autoscaling
+  and the loss of a node have not been tried, nor the Docker sandbox backend outside a fake daemon.
 - **Production deployment** stays disabled by policy until a customer enables it.
 
 See [implementation-plan.md](implementation-plan.md) §3a for the remaining gaps against the phase

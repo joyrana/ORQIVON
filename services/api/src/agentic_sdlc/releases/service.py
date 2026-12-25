@@ -43,6 +43,7 @@ from agentic_sdlc.orm import (
 )
 from agentic_sdlc.projects.repositories import local_origin
 from agentic_sdlc.releases.adapters import (
+    DeployResult,
     ExternalPipelineAdapter,
     LocalStagingAdapter,
     adapter_for,
@@ -536,6 +537,8 @@ def verify_deployment(db: Session, dep: Deployment, release: Release) -> dict[st
     if dep.external:
         return _verify_external(db, dep, release, results)
     adapter = LocalStagingAdapter()
+    if not get_settings().data_dir_shared:
+        _deploy_here(adapter, release)
     deployed = adapter.current_tree(release.project_id)
     if deployed is None:
         results["integrity"] = {"ok": False, "detail": "nothing deployed"}
@@ -579,6 +582,36 @@ def verify_deployment(db: Session, dep: Deployment, release: Release) -> dict[st
     dep.smoke = {"checks": results["smoke"], "integrity": results["integrity"]}
     dep.health = {"checks": results["health"]}
     return results
+
+
+def _deploy_here(adapter: LocalStagingAdapter, release: Release) -> DeployResult:
+    """The built-in staging lives on each server's own disk. Bring this server's to the given release."""
+    current = adapter.current_tree(release.project_id)
+    if current is not None and current.name == str(release.id):
+        return DeployResult("succeeded", str(current), [f"current is {current.name}"])
+    return adapter.deploy(
+        project_id=release.project_id,
+        release_id=release.id,
+        artifact_key=release.artifact_key,
+        artifact_sha256=release.artifact_sha256,
+    )
+
+
+def _previous_release(db: Session, dep: Deployment) -> Release | None:
+    """What was successfully deployed to this environment before."""
+    return db.scalar(
+        select(Release)
+        .join(Deployment, Release.id == Deployment.release_id)
+        .where(
+            Deployment.project_id == dep.project_id,
+            Deployment.environment == dep.environment,
+            Deployment.status == "succeeded",
+            Deployment.id != dep.id,
+            Deployment.created_at < dep.created_at,
+        )
+        .order_by(Deployment.created_at.desc())
+        .limit(1)
+    )
 
 
 def _verify_external(
@@ -635,24 +668,11 @@ def _rollback_external(db: Session, dep: Deployment, reason: str) -> Deployment:
     from agentic_sdlc.integrations.deploy_targets import DeployRequest, get_target
 
     target = get_target(dep.external["target"], dep.environment)
-    previous = db.execute(
-        select(Deployment, Release)
-        .join(Release, Release.id == Deployment.release_id)
-        .where(
-            Deployment.project_id == dep.project_id,
-            Deployment.environment == dep.environment,
-            Deployment.status == "succeeded",
-            Deployment.id != dep.id,
-            Deployment.created_at < dep.created_at,
-        )
-        .order_by(Deployment.created_at.desc())
-        .limit(1)
-    ).first()
+    prev_release = _previous_release(db, dep)
     log: list[str]
-    if previous is None:
+    if prev_release is None:
         log = ["no earlier successful release in this environment; nothing to roll back to"]
     else:
-        _, prev_release = previous
         ref = target.trigger(
             DeployRequest(
                 deployment_id=f"{dep.id}-rollback",
@@ -692,7 +712,11 @@ def rollback(db: Session, dep: Deployment, reason: str) -> Deployment:
     if dep.external:
         return _rollback_external(db, dep, reason)
     adapter = LocalStagingAdapter()
-    result = adapter.rollback(project_id=dep.project_id, to_release=(dep.rollback or {}).get("previous"))
+    earlier = None if get_settings().data_dir_shared else _previous_release(db, dep)
+    if earlier is not None:
+        result = _deploy_here(adapter, earlier)
+    else:
+        result = adapter.rollback(project_id=dep.project_id, to_release=(dep.rollback or {}).get("previous"))
     dep.status = "rolled_back"
     dep.rollback = {
         **(dep.rollback or {}),

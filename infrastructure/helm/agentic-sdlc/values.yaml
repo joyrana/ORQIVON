@@ -122,6 +122,8 @@ migrations:
 persistence:
   # Uploads, the platform's repository mirrors and staging artifacts. API and worker share it,
   # so with more than one replica it must be ReadWriteMany (EFS, Azure Files, Filestore, NFS).
+  # With files in S3 (env.STORAGE_BACKEND=s3) you can set enabled: false instead: each pod then keeps its
+  # own temporary copies, and nothing is shared (docs/operations/storage.md).
   enabled: true
   existingClaim: ""
   storageClass: ""

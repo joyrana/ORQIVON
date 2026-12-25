@@ -70,6 +70,11 @@ SCENARIOS: dict[str, dict[str, Any]] = {
     "knowledge-trustgraph": {
         "knowledge": {"backend": "trustgraph"},
     },
+    "no-shared-disk": {
+        "persistence": {"enabled": False},
+        "env": {"STORAGE_BACKEND": "s3", "STORAGE_S3_BUCKET": "files"},
+        "worker": {"replicas": 4},
+    },
     "single-node": {
         "api": {"replicas": 1},
         "worker": {"replicas": 1},
@@ -85,6 +90,14 @@ INVALID: dict[str, tuple[dict[str, Any], str]] = {
     "no-persistence-ha": (
         {"persistence": {"enabled": False}},
         "persistence.enabled=false",
+    ),
+    "no-persistence-advisories": (
+        {
+            "persistence": {"enabled": False},
+            "env": {"STORAGE_BACKEND": "s3"},
+            "advisories": {"enabled": True},
+        },
+        "advisories.enabled needs",
     ),
     "rwo-autoscaled": (
         {
