@@ -65,7 +65,7 @@ approval records, audit log, deployment targets.
 - Injection detection by patterns misses reworded instructions (0 of 5 in our own test set); a classifier
   (`INJECTION_GUARD_URL`) is optional and none has been measured. The real control is that
   documents cannot change policy, tools or permissions.
-- Built-in data-flow analysis covers Python, one file at a time; other languages have line patterns only. Add a
-  SARIF analyser (Semgrep, CodeQL) for depth.
+- Built-in data-flow analysis covers Python, JavaScript and TypeScript, one file at a time; other languages
+  have line patterns only. Add a SARIF analyser (Semgrep, CodeQL) for depth.
 - Contradiction detection is heuristic: recall is 1.0 on the 20 labelled cases, but unusual
   synonyms for the same subject can still be missed.

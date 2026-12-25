@@ -242,11 +242,18 @@ def planning_suite(data: dict[str, Any]) -> SuiteResult:
 
 
 def security_scanning_suite(data: dict[str, Any]) -> SuiteResult:
-    from agentic_sdlc.security import code_rules, secrets
+    from agentic_sdlc.security import code_rules, secrets, taint, taint_js
+
+    def flows(path: str, text: str) -> list[Any]:
+        return [*taint.scan_text(path, text), *taint_js.scan_text(path, text)]
 
     results: list[dict[str, Any]] = []
     counts = {"pos": 0, "found": 0, "neg": 0, "fp": 0}
-    for kind, scan in (("secret_cases", secrets.scan_text), ("code_cases", code_rules.scan_text)):
+    for kind, scan in (
+        ("secret_cases", secrets.scan_text),
+        ("code_cases", code_rules.scan_text),
+        ("flow_cases", flows),
+    ):
         for case in data[kind]:
             text = "".join(case["parts"]) if "parts" in case else case["text"]
             got = sorted({f.rule_id for f in scan(case["path"], text)})

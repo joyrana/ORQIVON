@@ -4,8 +4,9 @@ The line rules in `code_rules` see `cursor.execute(sql)` and know nothing about 
 within a file: from request data, route parameters, `input()` and `sys.argv`, through assignments, string
 building, containers and the file's own functions, to the calls where they do harm.
 
-Its limits are deliberate and worth knowing: one file at a time, no aliasing through objects, and a call it
-doesn't know passes taint on. For more, or for other languages, add Semgrep or CodeQL as a SARIF analyser.
+`taint_js` does the same for JavaScript and TypeScript. The limits are deliberate and worth knowing: one
+file at a time, no aliasing through objects, and a call it doesn't know passes taint on. For more, or for
+other languages, add Semgrep or CodeQL as a SARIF analyser.
 """
 
 from __future__ import annotations
@@ -26,57 +27,58 @@ class Sink:
 
 
 COMMAND = Sink(
-    "py-taint-command",
+    "taint-command",
     "critical",
     "Caller-controlled value in a shell command",
     "Pass an argument list without a shell.",
     "CWE-78",
 )
 CODE = Sink(
-    "py-taint-code",
+    "taint-code",
     "critical",
     "Caller-controlled value is executed as code",
     "Never evaluate input; parse it.",
     "CWE-94",
 )
-SQL = Sink(
-    "py-taint-sql", "critical", "Caller-controlled value in SQL text", "Use bound parameters.", "CWE-89"
-)
+SQL = Sink("taint-sql", "critical", "Caller-controlled value in SQL text", "Use bound parameters.", "CWE-89")
 UNPICKLE = Sink(
-    "py-taint-deserialize",
+    "taint-deserialize",
     "critical",
     "Caller-controlled data is deserialized",
     "Use JSON or another data-only format.",
     "CWE-502",
 )
 PATH = Sink(
-    "py-taint-path",
+    "taint-path",
     "high",
     "Caller-controlled file path",
     "Resolve the path and check that it stays inside the directory you mean, or look files up by id.",
     "CWE-22",
 )
 SSRF = Sink(
-    "py-taint-ssrf",
+    "taint-ssrf",
     "high",
     "Caller-controlled URL is fetched by the server",
     "Fetch only from an allow-list of hosts.",
     "CWE-918",
 )
 TEMPLATE = Sink(
-    "py-taint-template",
+    "taint-template",
     "critical",
     "Caller-controlled template source",
     "Keep templates in files and pass values as variables.",
     "CWE-1336",
 )
 REDIRECT = Sink(
-    "py-taint-redirect",
+    "taint-redirect",
     "medium",
     "Caller-controlled redirect target",
     "Redirect only to paths on your own site.",
     "CWE-601",
 )
+
+# Someone who runs a tool may choose what it opens or fetches; they have those rights already.
+OWN_CHOICE = frozenset({PATH.rule, SSRF.rule})
 
 REQUEST_NAMES = {"request", "req", "flask.request"}
 REQUEST_FIELDS = {
@@ -251,7 +253,7 @@ class _Function:
                 return self.env[name]
             base = _dotted(e.value)
             if name == "sys.argv":
-                return (Taint("the command line", e.lineno),)
+                return (Taint("the command line", e.lineno, OWN_CHOICE),)
             if e.attr in REQUEST_FIELDS and (base in REQUEST_NAMES or base == "self.request"):
                 return (Taint("the request", e.lineno),)
             return self.expr(e.value)
@@ -470,10 +472,20 @@ def scan_text(path: str, text: str, added_lines: set[int] | None = None) -> list
         module = _Module(ast.parse(text))
     except (SyntaxError, ValueError, RecursionError):
         return []  # the tests will say so
+    return findings("py", path, text, module.hits, added_lines)
+
+
+def findings(
+    language: str,
+    path: str,
+    text: str,
+    hits: set[tuple[Sink, int, str, int]],
+    added_lines: set[int] | None,
+) -> list[Finding]:
     lines = text.splitlines()
     added = added_lines or set()
     out: dict[tuple[str, int], Finding] = {}
-    for sink, line, source, source_line in sorted(module.hits, key=lambda h: (h[1], h[0].rule, h[3])):
+    for sink, line, source, source_line in sorted(hits, key=lambda h: (h[1], h[0].rule, h[3])):
         new = line in added or source_line in added
         earlier = out.get((sink.rule, line))
         if earlier is not None and (earlier.introduced or not new):
@@ -483,7 +495,7 @@ def scan_text(path: str, text: str, added_lines: set[int] | None = None) -> list
             continue
         out[sink.rule, line] = Finding(
             scanner="code",
-            rule_id=sink.rule,
+            rule_id=f"{language}-{sink.rule}",
             severity=sink.severity,
             title=sink.title,
             path=path,

@@ -111,6 +111,7 @@ def test_follows_caller_data_to_the_dangerous_call(name: str) -> None:
 
 
 SAFE = {
+    "a tool that opens the file it is given": "import sys\nopen(sys.argv[1]).read()\n",
     "bound parameters": """
 def f(request, db):
     db.execute('SELECT 1 WHERE a = :a', {'a': request.args['a']})

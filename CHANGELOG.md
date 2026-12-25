@@ -61,8 +61,8 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 - Accessibility checks (WCAG 2.1 A and AA rules) on every page in CI, with a statement of what is not yet
   verified.
 - Translatable interface, with a first Hindi draft of the main screens.
-- Data-flow analysis for Python in the security gate: caller-controlled data reaching SQL, a shell, `eval`,
-  file paths, fetched URLs, templates or redirects.
+- Data-flow analysis for Python, JavaScript and TypeScript in the security gate: caller-controlled data reaching
+  SQL, a shell, `eval`, file paths, fetched URLs, templates, redirects or HTML.
 - An optional classifier for instructions aimed at an AI in uploaded documents (`INJECTION_GUARD_URL`), and an
   evaluation set of attacks and look-alikes.
 - `agentic-sdlc restore-drill` and a weekly job (`backup.drill`) that prove the newest backup can be restored.
