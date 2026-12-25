@@ -10,8 +10,13 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agentic_sdlc.core.settings import get_settings
-from agentic_sdlc.models.endpoints import DEFAULT_ENDPOINT, EndpointConfig, parse_endpoints
+from agentic_sdlc.core.settings import Settings, get_settings
+from agentic_sdlc.models.endpoints import (
+    DEFAULT_ENDPOINT,
+    EndpointConfig,
+    is_private_url,
+    parse_endpoints,
+)
 from agentic_sdlc.models.providers import (
     AnthropicProvider,
     MockProvider,
@@ -20,6 +25,8 @@ from agentic_sdlc.models.providers import (
 )
 from agentic_sdlc.models.types import ModelEntry
 from agentic_sdlc.orm import ModelRegistryEntry
+
+QUICK_ENDPOINT = "model-name"
 
 
 class ModelRegistry:
@@ -64,6 +71,11 @@ class ModelRegistry:
         data = yaml.safe_load(path.read_text()) or {}
         entries = [ModelEntry.model_validate(m) for m in data.get("models", [])]
         endpoints = parse_endpoints(data.get("endpoints"), get_settings().model_endpoint_url)
+        quick = quick_model(get_settings())
+        if quick is not None:
+            entry, endpoint = quick
+            entries = [entry, *(e for e in entries if e.endpoint != DEFAULT_ENDPOINT or e.is_mock)]
+            endpoints = [*endpoints, endpoint]
         return cls(entries, providers or default_providers(endpoints), endpoints)
 
     def get(self, model_id: str) -> ModelEntry:
@@ -94,6 +106,51 @@ class ModelRegistry:
                 row.entry = data
 
 
+def quick_model(s: Settings) -> tuple[ModelEntry, EndpointConfig] | None:
+    """The one model named by MODEL_NAME, so that connecting it takes no registry file."""
+    if not (s.model_name and s.model_endpoint_url):
+        return None
+    private = is_private_url(s.model_endpoint_url)
+    privacy = s.model_endpoint_privacy or ("self_hosted" if private else "external")
+    endpoint = EndpointConfig(
+        name=QUICK_ENDPOINT,
+        base_url=s.model_endpoint_url.rstrip("/"),
+        api_key_env="MODEL_ENDPOINT_API_KEY",
+        privacy=privacy,
+        # Probably someone's own machine: allow for slow generation, and stop it when a call is abandoned.
+        timeout_scale=5 if private else 1,
+        stream=private,
+    )
+    entry = ModelEntry(
+        model_id=s.model_name,
+        provider="openai_compatible",
+        endpoint=QUICK_ENDPOINT,
+        served_model_name=s.model_name,
+        revision="unpinned",
+        family="unknown",
+        license="unknown",
+        license_verified=False,
+        tokenizer="chars/4",
+        context_window=s.model_context_window,
+        max_output_tokens=min(8192, s.model_context_window // 2),
+        tasks=[
+            "extraction",
+            "planning",
+            "architecture",
+            "review",
+            "verification",
+            "code_generation",
+            "code_review",
+            "test_generation",
+            "repair",
+        ],
+        capabilities=["structured_output", "instruction_following", "code"],
+        privacy=privacy,
+        priority=80,
+    )
+    return entry, endpoint
+
+
 def default_providers(endpoints: list[EndpointConfig] | None = None) -> dict[str, ModelProvider]:
     """One provider per configured endpoint. Unconfigured endpoints get no provider."""
     s = get_settings()
@@ -108,7 +165,7 @@ def default_providers(endpoints: list[EndpointConfig] | None = None) -> dict[str
             continue
         if not url:
             continue
-        if ep.name == DEFAULT_ENDPOINT and not key:
+        if ep.name in (DEFAULT_ENDPOINT, QUICK_ENDPOINT) and not key:
             key = s.model_endpoint_api_key  # may come from .env rather than the process environment
         providers[f"openai_compatible:{ep.name}"] = OpenAICompatibleProvider(
             url,

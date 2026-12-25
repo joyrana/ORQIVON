@@ -285,3 +285,64 @@ def test_model_endpoints_api_hides_keys(client: Any) -> None:
     default = next(e for e in body["endpoints"] if e["name"] == "default")
     assert set(default) >= {"configured", "api_key_set", "privacy", "models"}
     assert "api_key" not in default
+
+
+# --- one model by name, without a registry file --------------------------------------------------------
+
+
+@pytest.fixture
+def named_model(monkeypatch: pytest.MonkeyPatch) -> Any:
+    from agentic_sdlc.core.settings import get_settings
+
+    def configure(url: str, **kw: Any) -> ModelRegistry:
+        s = get_settings()
+        for k, v in {"model_name": "qwen3:8b", "model_endpoint_url": url, **kw}.items():
+            monkeypatch.setattr(s, k, v)
+        return ModelRegistry.from_file(s.model_registry_path)
+
+    return configure
+
+
+def test_a_model_connects_by_name_alone(named_model: Any) -> None:
+    def handler(body: dict[str, Any]) -> dict[str, Any]:
+        return {"answer": body["model"]}
+
+    with serve(FakeOpenAI(models=["qwen3:8b"], api_key="k1", handler=handler)) as fake:
+        registry = named_model(fake.url, model_endpoint_api_key="k1", model_context_window=8192)
+        chosen = registry.get("qwen3:8b")
+        assert registry.is_available(chosen)
+        assert (chosen.privacy, chosen.max_output_tokens) == ("self_hosted", 4096)
+        provider = registry.provider_for(chosen)
+        assert provider is not None
+        assert provider.generate(chosen, request()).text == '{"answer": "qwen3:8b"}'
+    # The shipped entries for the same server would only be asked for and not found.
+    assert not [e for e in registry.entries.values() if e.endpoint == "default" and not e.is_mock]
+
+
+@pytest.mark.parametrize(
+    ("url", "stated", "privacy"),
+    [
+        ("http://host.docker.internal:11434/v1", None, "self_hosted"),
+        ("http://192.168.1.20:8000/v1", None, "self_hosted"),
+        ("http://vllm:8000/v1", None, "self_hosted"),
+        ("https://openrouter.ai/api/v1", None, "external"),
+        ("https://8.8.8.8/v1", None, "external"),
+        ("https://models.example.com/v1", "self_hosted", "self_hosted"),
+    ],
+)
+def test_a_public_server_counts_as_external_unless_stated(
+    named_model: Any, url: str, stated: str | None, privacy: str
+) -> None:
+    registry = named_model(url, model_endpoint_privacy=stated)
+    assert registry.get("qwen3:8b").privacy == privacy
+
+
+def test_unset_compose_variables_are_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    from agentic_sdlc.core.settings import Settings
+    from agentic_sdlc.models.registry import quick_model
+
+    for name in ("MODEL_ENDPOINT_URL", "MODEL_ENDPOINT_API_KEY", "MODEL_NAME", "MODEL_ENDPOINT_PRIVACY"):
+        monkeypatch.setenv(name, "")
+    s = Settings()
+    assert s.model_endpoint_privacy is None
+    assert quick_model(s) is None

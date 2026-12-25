@@ -34,10 +34,12 @@ key kept in `services/api/.env` works for every endpoint, not only `default`.
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from dotenv import dotenv_values
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -127,6 +129,19 @@ class EndpointConfig(BaseModel):
             "api_key_set": bool(self.resolved_key(env)),
             "privacy": self.privacy,
         }
+
+
+def is_private_url(url: str) -> bool:
+    """Whether a server is on this machine or a private network, going by its address alone."""
+    host = (urlsplit(url).hostname or "").lower()
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        # A name without a dot is a machine or container on the local network.
+        return "." not in host or host.endswith(
+            (".localhost", ".internal", ".local", ".svc", ".cluster.local")
+        )
+    return ip.is_loopback or ip.is_private
 
 
 def default_endpoint(model_endpoint_url: str | None) -> EndpointConfig:

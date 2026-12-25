@@ -114,6 +114,8 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--base-url", default="http://localhost:8080")
+    ap.add_argument("--name", help="name of the project it creates")
+    ap.add_argument("--once", action="store_true", help="do nothing if that project exists")
     ap.add_argument(
         "--timeout",
         type=float,
@@ -123,8 +125,13 @@ def main() -> int:
     args = ap.parse_args()
     api = Api(args.base_url)
 
+    if args.once:
+        _, have = api.call("GET", "/projects", "owner")
+        if any(p["name"] == args.name for p in have["items"]):
+            print(f"'{args.name}' is already there")
+            return 0
     status, p = api.call(
-        "POST", "/projects", "owner", {"name": f"Smoke {int(time.time())}"}
+        "POST", "/projects", "owner", {"name": args.name or f"Smoke {int(time.time())}"}
     )
     expect(status == 201, "create project", p)
     pid = p["id"]

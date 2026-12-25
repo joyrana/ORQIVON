@@ -45,6 +45,7 @@ env:
   # The ingress controller is the only client the NetworkPolicy lets in; trust its X-Forwarded-*.
   FORWARDED_ALLOW_IPS: "*"
   # MODEL_ENDPOINT_URL: http://vllm.models.svc:8000/v1
+  # MODEL_NAME: Qwen/Qwen2.5-Coder-32B-Instruct   # as the server lists it; or declare several in config.models
   # OTEL_TRACES_EXPORTER: otlp
   # OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability.svc:4318
 

@@ -1,6 +1,7 @@
 # Local development stack: PostgreSQL, API, worker, web.
-#   docker compose up --build
-# Then open http://localhost:8080 and use a development sign-in.
+#   ./try.sh                    start everything and load a finished sample delivery
+#   docker compose up --build   start everything, empty
+# Then open http://localhost:8080 and pick a development sign-in.
 services:
   db:
     image: postgres:16
@@ -26,6 +27,15 @@ services:
       KNOWLEDGE_TRUSTGRAPH_URL: ${KNOWLEDGE_TRUSTGRAPH_URL:-http://host.docker.internal:8088}
       KNOWLEDGE_TRUSTGRAPH_HTTP_HOSTS: '["host.docker.internal", "localhost", "trustgraph"]'
       TRUSTGRAPH_TOKEN: ${TRUSTGRAPH_TOKEN:-}
+      # A model for the agents (docs/operations/models.md). Without one, skills use their rules. Export
+      # these or put them in a .env file next to this one; a server on this machine is host.docker.internal.
+      MODEL_ENDPOINT_URL: ${MODEL_ENDPOINT_URL:-}
+      MODEL_ENDPOINT_API_KEY: ${MODEL_ENDPOINT_API_KEY:-}
+      MODEL_NAME: ${MODEL_NAME:-}
+      MODEL_CONTEXT_WINDOW: ${MODEL_CONTEXT_WINDOW:-32768}
+      MODEL_ENDPOINT_PRIVACY: ${MODEL_ENDPOINT_PRIVACY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_PRIVACY_POLICY: ${MODEL_PRIVACY_POLICY:-self_hosted_only}
     command: ["sh", "-c", "alembic upgrade head && agentic-sdlc seed"]
     depends_on: { db: { condition: service_healthy } }
 

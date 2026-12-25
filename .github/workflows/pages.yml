@@ -1,0 +1,49 @@
+name: Website
+
+# Publishes site/ to GitHub Pages. Does nothing until Pages is turned on for the repository:
+# Settings > Pages > Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths: [site/**, docs/images/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, pages: read }
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: pages
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = workflow ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::GitHub Pages is off, so the website is not published. See this file."
+          fi
+      - run: |
+          mkdir -p _site/images
+          cp site/index.html site/sitemap.xml _site/
+          cp docs/images/*.png _site/images/
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.pages.outputs.enabled == 'true'
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

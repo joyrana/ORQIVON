@@ -17,6 +17,11 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 [threat model](https://github.com/joyrana/ORQIVON/blob/main/docs/security/threat-model.md).
 
 ### Added
+- `./try.sh`: one command that starts everything in Docker with a finished sample delivery, or with a local Ollama
+  model (`--model`).
+- `MODEL_NAME`: connect any OpenAI-compatible model by name, without a registry file. Docker Compose now passes model
+  settings through; before, it ignored them.
+- A project website, and screenshots that a script retakes from the running product.
 - Knowledge graph on an SDLC ontology: traceability, impact and gap queries, with optional
   [TrustGraph](https://trustgraph.ai) for questions in plain language.
 - Domain packs that give the business analyst agent reference knowledge, starting with equities.
