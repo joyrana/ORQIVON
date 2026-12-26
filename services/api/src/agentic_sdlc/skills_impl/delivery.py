@@ -241,6 +241,24 @@ class CodeGeneration(SkillImplementation):
             if len(left) >= len(problems) and left:
                 break  # no better: keep what there is and let QA's suite judge it
             best, problems = candidate, left
+        if problems and inputs.get("defects"):
+            # The repair still breaks on a type that the defects are about and that lives outside the approved
+            # files. Weaker models work around that for ever rather than ask, so ask for them.
+            stuck = _defined_in(_reported(inputs["defects"]), context.read_only)
+            stuck = {
+                n: p for n, p in stuck.items() if n in _defined_in(" ".join(problems), context.read_only)
+            }
+            if stuck:
+                why = f"the defect and the attempted repair both fail on {', '.join(stuck)}, defined there: "
+                return {
+                    **best,
+                    "diff": "",
+                    "tests_added": [],
+                    "needs_files": [
+                        {"path": p, "reason": (why + problems[0])[:500]}
+                        for p in dict.fromkeys(stuck.values())
+                    ],
+                }
         if rounds:
             state = f"{len(problems)} still failing" if problems else "all passing"
             best["notes"].append(f"checked against the repository's own tests, corrected {rounds}x: {state}")
@@ -363,14 +381,21 @@ class CodeGeneration(SkillImplementation):
 _DEFINES = re.compile(r"\b(?:class|type|interface|struct|enum|record)\s+([A-Za-z_]\w{2,})")
 
 
+def _defined_in(text: str, read_only: dict[str, str]) -> dict[str, str]:
+    """Types that `text` names and read-only files define: name to path."""
+    said = set(re.findall(r"[A-Za-z_]\w{2,}", text))
+    return {name: p for p, source in read_only.items() for name in _DEFINES.findall(source) if name in said}
+
+
+def _reported(defects: list[dict[str, Any]]) -> str:
+    return " ".join(d["actual"] for d in defects)
+
+
 def _where_defined(defects: list[dict[str, Any]], read_only: dict[str, str]) -> str:
     """Point out what the defects name that is defined where the agent may not change it."""
-    said = set(re.findall(r"[A-Za-z_]\w{2,}", " ".join(d["actual"] for d in defects)))
     found = [
         f"{name}, named in the defects, is defined in {path}, which is read only."
-        for path, source in read_only.items()
-        for name in dict.fromkeys(_DEFINES.findall(source))
-        if name in said
+        for name, path in _defined_in(_reported(defects), read_only).items()
     ]
     return "\n<note>\n" + "\n".join(found[:5]) + "\n</note>" if found else ""
 

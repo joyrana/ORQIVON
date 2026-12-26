@@ -322,8 +322,9 @@ def test_a_long_file_is_changed_with_replacements(
     assert "was not found; copy it exactly" in second and "<previous_answer>" in second
 
 
+@pytest.mark.parametrize("asks", ["by changing it", "never"])
 def test_a_repair_that_needs_another_file_asks_a_person(
-    client: TestClient, project: dict, model_server: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, project: dict, model_server: FakeOpenAI, monkeypatch: pytest.MonkeyPatch, asks: str
 ) -> None:
     """A small model spent three repairs on a defect it could not fix within the approved files."""
     from agentic_sdlc.architecture import service as arch
@@ -347,15 +348,23 @@ def test_a_repair_that_needs_another_file_asks_a_person(
     original = (SAMPLES / "repositories" / "sample-task-service" / service).read_text()
     head = '    def create_task(self, title: str, description: str = "") -> Task:\n'
     partly = {service: original.replace(head, head + checks + "        title = title.strip()\n")}
-    # Then it changes the file it may not: that counts as asking.
-    model_server.attempts[:] = [partly, good, good]  # type: ignore[attr-defined]
+    # Then it changes the file it may not, which counts as asking; or, as both models measured did, it uses
+    # a constructor that does not exist, over and over.
+    guess = {service: partly[service].replace('("bad title")', '("bad title", field="title")')}
+    guess["tests/test_title.py"] = (
+        "import pytest\nfrom task_service import TaskService, ValidationError\n\n\n"
+        "def test_empty() -> None:\n    with pytest.raises(ValidationError):\n"
+        '        TaskService().create_task("")\n'
+    )
+    between = [good] if asks == "by changing it" else [guess, guess]
+    model_server.attempts[:] = [partly, *between, good]  # type: ignore[attr-defined]
 
     pid, run_id, r = _deliver(client, project)
     assert (r["status"], r["current_stage"]) == ("awaiting_approval", "implementation_scope_gate")
     (ask,) = pending(client, pid)
     assert errors in ask["requested_action"] and "outside the approved scope" in ask["requested_action"]
     assert ask["artifact_version"] == 2
-    _, second = _asked(model_server)
+    second = _asked(model_server)[1]
     assert f"ValidationError, named in the defects, is defined in {errors}" in second
     assert (
         len(client.get(f"/api/v1/projects/{pid}/code-changes?run_id={run_id}", headers=H("owner")).json())
