@@ -341,7 +341,13 @@ def test_unset_compose_variables_are_ignored(monkeypatch: pytest.MonkeyPatch) ->
     from agentic_sdlc.core.settings import Settings
     from agentic_sdlc.models.registry import quick_model
 
-    for name in ("MODEL_ENDPOINT_URL", "MODEL_ENDPOINT_API_KEY", "MODEL_NAME", "MODEL_ENDPOINT_PRIVACY"):
+    for name in (
+        "MODEL_ENDPOINT_URL",
+        "MODEL_ENDPOINT_API_KEY",
+        "MODEL_NAME",
+        "MODEL_ENDPOINT_PRIVACY",
+        "MODEL_INPUT_PRICE",
+    ):
         monkeypatch.setenv(name, "")
     s = Settings()
     assert s.model_endpoint_privacy is None
@@ -401,3 +407,8 @@ def test_a_model_that_refuses_the_usual_parameters_is_asked_its_way(named_model:
         assert "json_schema" in str(fake.requests[2]["response_format"])  # nothing else was given up
         provider.generate(chosen, request())
         assert len(fake.requests) == 4
+
+
+def test_a_model_connected_by_name_can_have_a_price(named_model: Any) -> None:
+    registry = named_model("http://localhost:1/v1", model_input_price=2.5, model_output_price=10.0)
+    assert registry.get("qwen3:8b").cost(1_000_000, 100_000) == 3.5

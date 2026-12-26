@@ -34,6 +34,8 @@ services:
       MODEL_NAME: ${MODEL_NAME:-}
       MODEL_CONTEXT_WINDOW: ${MODEL_CONTEXT_WINDOW:-32768}
       MODEL_ENDPOINT_PRIVACY: ${MODEL_ENDPOINT_PRIVACY:-}
+      MODEL_INPUT_PRICE: ${MODEL_INPUT_PRICE:-}    # US dollars per million tokens
+      MODEL_OUTPUT_PRICE: ${MODEL_OUTPUT_PRICE:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MODEL_PRIVACY_POLICY: ${MODEL_PRIVACY_POLICY:-self_hosted_only}
     command: ["sh", "-c", "alembic upgrade head && agentic-sdlc seed"]

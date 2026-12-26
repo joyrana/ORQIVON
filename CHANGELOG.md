@@ -90,6 +90,18 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 - Every read of a stored file checks that its content matches its hash.
 
 ### Fixed
+- **A real model gets further.** The developer agent runs the repository's own tests on its change and corrects what it
+  broke before handing over. It sees the code its files import. A repair that passes fewer acceptance tests than an
+  earlier attempt is undone instead of built upon.
+- Files up to 80,000 characters can be changed, with find-and-replace edits above 12,000. The limit was 40,000, and a
+  file near it did not fit in an answer.
+- Models that think before they answer no longer use up the answer's limit on it, and OpenAI's reasoning models, which
+  refuse `max_tokens` and `temperature`, work.
+- An answer that is cut off is asked for again, and its tokens count towards the budget: they were recorded as none.
+- A retry shows the model the answer that was rejected. A prompt too long for the model's context is refused with a
+  message; servers cut it silently, instructions first.
+- `MODEL_INPUT_PRICE` and `MODEL_OUTPUT_PRICE` make spending limits apply to a model connected by name.
+- A step interrupted just after pushing its branch could never be repeated.
 - A worker told to stop while it was still starting went on taking jobs until it was killed in the middle of one.
 - The architecture step no longer requires fields its schema does not define, which stopped real models. A skill whose
   schema does so no longer loads.

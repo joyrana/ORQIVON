@@ -22,8 +22,10 @@ That model then does every task, in place of the built-in entries for `MODEL_END
 - **Hosted services** also need `MODEL_PRIVACY_POLICY=any`, which lets them receive your documents and code.
   A server counts as hosted unless its address is on this machine or a private network. If yours has a public name but
   is your own, set `MODEL_ENDPOINT_PRIVACY=self_hosted`.
-- **Costs** show as zero, so spending limits don't apply. Declare the model in a registry (below) with its
-  prices if you need them.
+- **Costs** show as zero, and spending limits don't apply, until you say what the model costs: set
+  `MODEL_INPUT_PRICE` and `MODEL_OUTPUT_PRICE`, in US dollars per million tokens. Do this for any paid service.
+- **Models that think first** (gpt-oss, OpenAI's reasoning models and similar) need no setting. The first call that
+  runs out of room while thinking is repeated with more, and ORQIVON remembers.
 - **Ollama** cuts prompts to a small default context without saying so. `./try.sh --model <name>` makes a
   copy of the model with a larger one; do the same if you connect it yourself (`PARAMETER num_ctx 16384`).
   On Linux, containers reach Ollama only if it listens beyond localhost (`OLLAMA_HOST=0.0.0.0`), so put it
@@ -114,7 +116,7 @@ A project can narrow the deployment policy but never widen it.
 | `extraction` | brd-analysis, transcript-analysis | requirements quoting source passages (checked against the document) |
 | `planning` | backlog-decomposition | backlog items (dependencies validated deterministically) |
 | `architecture` | architecture-design | design options and a recommendation (a human approves) |
-| `code_generation`, `repair` | code-generation | complete new contents of each changed file; the platform builds and reviews the diff |
+| `code_generation`, `repair` | code-generation | complete new contents of each changed file, or find-and-replace edits for one over 12,000 characters; the platform builds and reviews the diff |
 | `test_generation` | acceptance-test-generation | QA acceptance tests written from the criteria before any code exists |
 
 Code generation and test generation are what make the platform work on a customer repository.

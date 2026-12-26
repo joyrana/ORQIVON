@@ -163,6 +163,9 @@ class Settings(BaseSettings):
     model_context_window: int = Field(default=32768, ge=4096)
     # Unset: a server on this machine or a private network is self-hosted, any other is external.
     model_endpoint_privacy: Literal["self_hosted", "external"] | None = None
+    # What it costs, in US dollars per million tokens, so that spending limits apply to it.
+    model_input_price: float = Field(default=0.0, ge=0)
+    model_output_price: float = Field(default=0.0, ge=0)
     allow_mock_models: bool = False  # mock provider may be routed to only when explicitly enabled
     # Whether skills may send project content to models on endpoints declared `privacy: external`
     # (hosted APIs). Default: only self-hosted models. Projects can narrow this, never widen it.
@@ -247,6 +250,11 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_unset(cls, v: Any) -> Any:
         return v or None  # Docker Compose passes a variable nobody set as an empty string
+
+    @field_validator("model_input_price", "model_output_price", mode="before")
+    @classmethod
+    def _empty_is_free(cls, v: Any) -> Any:
+        return v or 0.0
 
     @model_validator(mode="after")
     def _production_guards(self) -> Settings:

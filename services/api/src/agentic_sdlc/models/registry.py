@@ -23,7 +23,7 @@ from agentic_sdlc.models.providers import (
     ModelProvider,
     OpenAICompatibleProvider,
 )
-from agentic_sdlc.models.types import ModelEntry
+from agentic_sdlc.models.types import ModelEntry, Pricing
 from agentic_sdlc.orm import ModelRegistryEntry
 
 QUICK_ENDPOINT = "model-name"
@@ -146,6 +146,9 @@ def quick_model(s: Settings) -> tuple[ModelEntry, EndpointConfig] | None:
         ],
         capabilities=["structured_output", "instruction_following", "code"],
         privacy=privacy,
+        pricing=Pricing(
+            input_per_1k_usd=s.model_input_price / 1000, output_per_1k_usd=s.model_output_price / 1000
+        ),
         priority=80,
     )
     return entry, endpoint
