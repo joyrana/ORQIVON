@@ -60,6 +60,12 @@ output_schema:
   required: [summary, diff, tests_added, notes]
   properties:
     summary: { type: string, minLength: 1, maxLength: 4000 }
-    diff: { type: string, minLength: 1 }
+    diff: { type: string }  # empty only when needs_files says why
+    needs_files:  # files outside the approved scope that a repair cannot do without: a person decides
+      type: array
+      items:
+        type: object
+        required: [path, reason]
+        properties: { path: { type: string }, reason: { type: string } }
     tests_added: { type: array, items: { type: string } }
     notes: { type: array, items: { type: string } }

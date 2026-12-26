@@ -705,6 +705,20 @@ def plan_implementation(state: DeliveryState) -> DeliveryState:
     return {"outcome": "ok"}
 
 
+def _scope_action(run_id: uuid.UUID) -> str:
+    with session_scope() as db:
+        run = db.get(WorkflowRun, run_id)
+        plan = db.get(arch.ImplementationPlan, uuid.UUID(run.outcome["plan_id"])) if run else None
+        added = plan.content.get("added_files") if plan else None
+        if not added:
+            return "Approve the implementation scope before any code is changed."
+        wanted = "; ".join(f"{a['path']} ({a['reason']})" for a in added)
+        return (
+            f"A repair needs to change files outside the approved scope: {wanted}. "
+            "Approve to let the developer agent change them too. Rejecting ends the run."
+        )[:2000]
+
+
 @node("implementation_gate")
 def implementation_gate(state: DeliveryState) -> DeliveryState:
     def approved(db: Session, run: WorkflowRun) -> None:
@@ -723,7 +737,7 @@ def implementation_gate(state: DeliveryState) -> DeliveryState:
         gate="implementation_scope",
         artifact_type="implementation_plan",
         artifact_id_key="plan_id",
-        action="Approve the implementation scope before any code is changed.",
+        action=_scope_action(uuid.UUID(state["run_id"])),
         on_approved=approved,
         on_changes=changes,
     )
@@ -823,7 +837,7 @@ def build_graph() -> StateGraph[DeliveryState]:
         "implementation_gate",
         _route({"approved": "implement", "wait": "implementation_gate", "rejected": END}),
     )
-    g.add_conditional_edges("implement", _route({"ok": "qa_tests"}))
+    g.add_conditional_edges("implement", _route({"ok": "qa_tests", "scope": "implementation_gate"}))
     g.add_conditional_edges("qa_tests", _route({"ok": "ba_verification"}))
     g.add_conditional_edges(
         "ba_verification", _route({"verified": "regression", "defects": "create_defects"})

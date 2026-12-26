@@ -149,6 +149,36 @@ def _save_test_run(
     return tr
 
 
+MAX_SCOPE_REQUESTS = 2
+
+
+def _ask_for_files(
+    db: Session, run: WorkflowRun, plan: ImplementationPlan, needs: list[dict[str, str]]
+) -> DeliveryState:
+    """The repair cannot be done within the approved files: put a wider scope to a person."""
+    from agentic_sdlc.architecture import service as arch
+    from agentic_sdlc.workflows.delivery import _agent_user
+
+    asked = int(run.counters.get("scope_requests", 0)) + 1
+    names = ", ".join(n["path"] for n in needs)
+    if asked > MAX_SCOPE_REQUESTS:
+        raise Escalate(f"the developer agent keeps asking for more files (now {names})")
+    arch.request_files(db, plan, needs, author_id=_agent_user(db, "developer"))
+    run.counters = {**run.counters, "scope_requests": asked}
+    audit.record(
+        db,
+        action="plan.files_requested",
+        actor_id=None,
+        actor_type="agent",
+        project_id=run.project_id,
+        run_id=run.id,
+        target_type="implementation_plan",
+        target_id=plan.id,
+        details={"files": needs, "plan_version": plan.version},
+    )
+    return {"outcome": "scope"}
+
+
 @node("implement")
 def implement(state: DeliveryState) -> DeliveryState:
     with stage(state["run_id"], "implement") as (db, run, budget):
@@ -196,6 +226,8 @@ def implement(state: DeliveryState) -> DeliveryState:
                 allow_scripted=load_scenario(repo) is not None,
             ),
         )
+        if result.output.get("needs_files"):
+            return _ask_for_files(db, run, plan, result.output["needs_files"])
         diff = result.output["diff"]
         review = wsmod.review_patch(diff, allowed_files=set(plan.content["files"]))
         agent_info = {

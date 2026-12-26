@@ -322,6 +322,55 @@ def test_a_long_file_is_changed_with_replacements(
     assert "was not found; copy it exactly" in second and "<previous_answer>" in second
 
 
+def test_a_repair_that_needs_another_file_asks_a_person(
+    client: TestClient, project: dict, model_server: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A small model spent three repairs on a defect it could not fix within the approved files."""
+    from agentic_sdlc.architecture import service as arch
+
+    save = arch.save_plan
+
+    def without_errors_file(db: Any, **kw: Any) -> Any:
+        content = kw["content"]
+        if "added_files" not in content:
+            kw["content"] = {**content, "files": [f for f in content["files"] if "errors.py" not in f]}
+        return save(db, **kw)
+
+    monkeypatch.setattr(arch, "save_plan", without_errors_file)
+    good = model_server.attempts[1]  # type: ignore[attr-defined]
+    errors = next(p for p in good if p.endswith("errors.py"))
+    service = next(p for p in good if p.endswith("service.py"))
+    checks = (
+        "        if not title.strip() or len(title.strip()) > 120:\n"
+        '            raise ValidationError("bad title")\n'
+    )
+    original = (SAMPLES / "repositories" / "sample-task-service" / service).read_text()
+    head = '    def create_task(self, title: str, description: str = "") -> Task:\n'
+    partly = {service: original.replace(head, head + checks + "        title = title.strip()\n")}
+    # Then it changes the file it may not: that counts as asking.
+    model_server.attempts[:] = [partly, good, good]  # type: ignore[attr-defined]
+
+    pid, run_id, r = _deliver(client, project)
+    assert (r["status"], r["current_stage"]) == ("awaiting_approval", "implementation_scope_gate")
+    (ask,) = pending(client, pid)
+    assert errors in ask["requested_action"] and "outside the approved scope" in ask["requested_action"]
+    assert ask["artifact_version"] == 2
+    _, second = _asked(model_server)
+    assert f"ValidationError, named in the defects, is defined in {errors}" in second
+    assert (
+        len(client.get(f"/api/v1/projects/{pid}/code-changes?run_id={run_id}", headers=H("owner")).json())
+        == 1
+    )
+
+    decide(client, pid, ask["id"], "approved", "owner")
+    drain()
+    r = run(client, pid, run_id)
+    assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
+    assert r["counters"]["attempt"] == 2 and r["counters"]["scope_requests"] == 1
+    rel = client.get(f"/api/v1/projects/{pid}/releases", headers=H("approver")).json()[0]
+    assert rel["readiness"]["eligible"] is True
+
+
 def test_a_repair_that_makes_things_worse_is_undone(
     client: TestClient, project: dict, model_server: FakeOpenAI
 ) -> None:

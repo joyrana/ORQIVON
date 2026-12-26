@@ -39,6 +39,7 @@ stateDiagram-v2
   qa_tests --> ba_verification
   ba_verification --> create_defects: failures
   create_defects --> implement: attempts < max_repair_attempts
+  implement --> implementation_gate: a repair needs another file
   create_defects --> escalated: limit reached
   ba_verification --> regression: all criteria verified
   regression --> release_readiness
@@ -63,6 +64,10 @@ stateDiagram-v2
 3. **A repair that makes things worse is undone.** When an attempt passes fewer acceptance tests than an
    earlier one, the earlier files are committed on top and the next attempt starts there, knowing what was
    tried. Nothing is removed from the branch's history. The **Implementation** page notes it.
+
+4. **A repair that needs another file asks for it.** The developer agent may change only the approved files. When a
+   defect cannot be fixed there, it names the file and the reason, and the run waits at `implementation_scope`
+   for the project owner. This can happen twice in a run.
 
 Files up to 12,000 characters are rewritten whole. Longer ones, up to 80,000, are changed with
 find-and-replace edits that must match exactly once. Beyond that, or beyond what the model's context holds, a

@@ -40,6 +40,25 @@ The exception is a file marked edit="replacements": leave its `content` null and
 with `find` (text copied exactly from the file, long enough to occur only once) and `replace` (the new
 text). For every other file `replacements` is null."""
 
+NEEDS_PROMPT = """
+If a defect cannot be fixed without changing a "read only" file, leave `edits` empty and name that file
+in `needs_files` with the reason. A person decides whether you may change it. Otherwise `needs_files` is
+empty."""
+
+NEEDS_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "maxItems": 3,
+    "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["path", "reason"],
+        "properties": {
+            "path": {"type": "string", "minLength": 1, "maxLength": 300},
+            "reason": {"type": "string", "minLength": 1, "maxLength": 500},
+        },
+    },
+}
+
 EDITS_SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
@@ -98,6 +117,8 @@ def _is_test_file(path: str) -> bool:
 
 
 def patch_policy(inputs: dict[str, Any], output: dict[str, Any], ctx: SkillContext) -> list[str]:
+    if not output["diff"]:
+        return [] if output.get("needs_files") else ["the change is empty"]
     review = review_patch(output["diff"], allowed_files=set(inputs["plan_files"]))
     return review.violations
 
@@ -195,7 +216,10 @@ class CodeGeneration(SkillImplementation):
             + "</files>"
         )
 
+        user += _where_defined(inputs.get("defects", []), context.read_only)
         best = self._ask(user, inputs, ctx, context, read, set(tree))
+        if best.get("needs_files"):
+            return best
         problems = self._own_tests(best["diff"], inputs, ctx)
         rounds = 0
         while problems and rounds < MAX_SELF_REPAIRS and ctx.time_for_another_call():
@@ -211,6 +235,8 @@ class CodeGeneration(SkillImplementation):
             except (SkillOutputInvalid, ModelError) as exc:  # never lose the usable change it has
                 best["notes"].append(f"a correction was unusable: {exc}")
                 break
+            if candidate.get("needs_files"):
+                return candidate
             left = self._own_tests(candidate["diff"], inputs, ctx)
             if len(left) >= len(problems) and left:
                 break  # no better: keep what there is and let QA's suite judge it
@@ -235,10 +261,17 @@ class CodeGeneration(SkillImplementation):
         assert ctx.model is not None
         long = any(_needs_replacements(c) for c in context.current.values())
         schema = EDITS_SCHEMA if long else WHOLE_FILE_SCHEMA
+        # Only once something has failed: before that, a small model asks for whatever it is shown.
+        may_ask = bool(inputs.get("defects") and context.read_only)
+        if may_ask:
+            schema = json.loads(json.dumps(schema))
+            schema["required"].append("needs_files")
+            schema["properties"]["needs_files"] = NEEDS_SCHEMA
+            schema["properties"]["edits"]["minItems"] = 0
         # Room to rewrite every file shown, plus new code. A runaway answer stops there, not much later.
         rewritten = sum(len(c or "") for c in context.current.values() if not _needs_replacements(c))
         out = ctx.model.structured(
-            CODE_PROMPT + (REPLACEMENTS_PROMPT if long else ""),
+            CODE_PROMPT + (REPLACEMENTS_PROMPT if long else "") + (NEEDS_PROMPT if may_ask else ""),
             user,
             schema,
             max_output_tokens=4000 + rewritten // 3,
@@ -248,9 +281,28 @@ class CodeGeneration(SkillImplementation):
                 e.setdefault("replacements", None)
             elif isinstance(e, dict) and not e.get("replacements"):
                 e.pop("replacements", None)
+        if may_ask:
+            out.setdefault("needs_files", [])
         errors = _schema_errors(schema, out)
         if errors:
             raise SkillOutputInvalid("model edits failed schema validation", errors=errors)
+        needs = {n["path"]: n["reason"] for n in out.get("needs_files", []) if n["path"] in context.read_only}
+        if may_ask:  # changing the file anyway asks for it just as clearly
+            for e in out["edits"]:
+                if e["path"] in context.read_only:
+                    needs.setdefault(e["path"], out["summary"])
+        if needs:
+            return {
+                "summary": out["summary"],
+                "diff": "",
+                "needs_files": [{"path": p, "reason": r} for p, r in needs.items()],
+                "tests_added": [],
+                "notes": out.get("notes", []),
+            }
+        if not out["edits"]:
+            raise SkillOutputInvalid(
+                "the answer changes nothing", errors=["edits is empty: return the change"]
+            )
         known: dict[str, str | None] = dict(context.current)
         edits, wrong = [], []
         for e in out["edits"]:
@@ -306,6 +358,21 @@ class CodeGeneration(SkillImplementation):
             diff=diff,
         )["problems"]
         return found
+
+
+_DEFINES = re.compile(r"\b(?:class|type|interface|struct|enum|record)\s+([A-Za-z_]\w{2,})")
+
+
+def _where_defined(defects: list[dict[str, Any]], read_only: dict[str, str]) -> str:
+    """Point out what the defects name that is defined where the agent may not change it."""
+    said = set(re.findall(r"[A-Za-z_]\w{2,}", " ".join(d["actual"] for d in defects)))
+    found = [
+        f"{name}, named in the defects, is defined in {path}, which is read only."
+        for path, source in read_only.items()
+        for name in dict.fromkeys(_DEFINES.findall(source))
+        if name in said
+    ]
+    return "\n<note>\n" + "\n".join(found[:5]) + "\n</note>" if found else ""
 
 
 def _needs_replacements(content: str | None) -> bool:

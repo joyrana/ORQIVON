@@ -225,6 +225,31 @@ def save_plan(
     return plan
 
 
+def request_files(
+    db: Session, plan: ImplementationPlan, needs: list[dict[str, str]], *, author_id: uuid.UUID | None
+) -> ImplementationPlan:
+    """A new version of an approved plan that also lets the developer agent change `needs`. It counts only
+    once a person has approved it: the approval of the earlier version does not cover it."""
+    content = {
+        **plan.content,
+        "files": [
+            *plan.content["files"],
+            *(n["path"] for n in needs if n["path"] not in plan.content["files"]),
+        ],
+        "added_files": needs,
+    }
+    assert plan.run_id is not None and plan.proposal_id is not None
+    return save_plan(
+        db,
+        project_id=plan.project_id,
+        run_id=plan.run_id,
+        proposal_id=plan.proposal_id,
+        content=content,
+        author_id=author_id,
+        reason="more files requested by the developer agent",
+    )
+
+
 def edit_plan_scope(
     db: Session,
     principal: Principal,

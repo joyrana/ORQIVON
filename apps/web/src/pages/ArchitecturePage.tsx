@@ -92,6 +92,7 @@ type Detail = {
       approach: string;
       in_scope: string[];
       out_of_scope: { key: string; reason: string }[];
+      added_files?: { path: string; reason: string }[];
       steps: { order: number; backlog_key: string; description: string; files: string[]; tests: string[] }[];
       quality_gates: string[];
       rollback: string;
@@ -507,6 +508,11 @@ function PlanPanel({ projectId, plan }: { projectId: string; plan: NonNullable<D
           ))}
         </TableBody>
       </Table>
+      {plan.content.added_files?.map((f) => (
+        <Text key={f.path}>
+          Added for a repair: <code>{f.path}</code> ({f.reason})
+        </Text>
+      ))}
       {plan.content.out_of_scope.length > 0 && (
         <Text>Out of scope: {plan.content.out_of_scope.map((o) => `${o.key} (${o.reason})`).join("; ")}</Text>
       )}
