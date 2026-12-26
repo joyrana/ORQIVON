@@ -144,6 +144,7 @@ class ModelCall:
     timeout_s: float
     # Why the previous attempt was rejected; shown to the model with its next request.
     feedback: list[str] = field(default_factory=list)
+    slowest_s: float = 0.0
 
     def structured(
         self,
@@ -173,11 +174,13 @@ class ModelCall:
             max_output_tokens=out_limit,
             timeout_s=self.timeout_s,
         )
+        began = time.monotonic()
         try:
             resp = provider.generate(self.entry, request)
         except ModelError:
             self.on_usage(est_in, 0, True, 0.0, 0, False, purpose)
             raise
+        self.slowest_s = max(self.slowest_s, time.monotonic() - began)
         cost = self.entry.cost(resp.input_tokens, resp.output_tokens)
         self.on_usage(
             resp.input_tokens, resp.output_tokens, resp.usage_estimated, cost, resp.latency_ms, True, purpose
@@ -210,6 +213,13 @@ class SkillContext:
     def check_deadline(self) -> None:
         if time.monotonic() > self.deadline:
             raise SkillTimeout(f"skill exceeded {self.manifest.timeout_s}s timeout")
+
+    def time_for_another_call(self) -> bool:
+        """Whether a call as slow as the slowest so far still fits, so that a good answer is not lost to
+        the time limit while trying for a better one."""
+        now = time.monotonic()
+        spent = self.model.slowest_s if self.model else 0.0
+        return now + spent * 1.5 < self.deadline
 
 
 class SkillImplementation:

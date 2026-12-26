@@ -43,3 +43,15 @@ models:
     family: qwen2.5-coder
     tokenizer: Qwen/Qwen2.5-Coder-7B-Instruct
     priority: 60
+  - <<: *qwen3
+    model_id: qwen2.5-coder-14b
+    served_model_name: qwen2.5-coder:14b
+    family: qwen2.5-coder
+    tokenizer: Qwen/Qwen2.5-Coder-14B-Instruct
+    priority: 70
+  - <<: *qwen3
+    model_id: gpt-oss-20b  # a mixture of experts: 21B parameters, 3.6B used per token
+    served_model_name: gpt-oss:20b
+    family: gpt-oss
+    tokenizer: openai/gpt-oss-20b
+    priority: 80

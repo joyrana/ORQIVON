@@ -100,6 +100,8 @@ const EVENT_TEXT: Record<string, (p: Record<string, unknown>) => string> = {
   "approval.stale": (p) => `Approval request became stale (${p.reason})`,
   "clarification.required": () => "Waiting for blocking questions to be resolved",
   "code.applied": (p) => `Change applied (attempt ${p.attempt}, ${p.strategy}) at ${p.head}`,
+  "code.returned": (p) =>
+    `Attempt ${p.undone_attempt} made things worse and was undone; continuing from attempt ${p.returned_to_attempt}`,
   "tests.completed": (p) => `${p.suite} tests ${p.status} (attempt ${p.attempt})`,
   "verification.completed": (p) =>
     `Verification: ${p.verified} verified, ${p.failed} failed, ${p.unverifiable} unverifiable`,

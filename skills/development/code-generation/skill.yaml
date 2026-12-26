@@ -1,10 +1,11 @@
 id: code-generation
-version: 1.0.0
+version: 1.1.0
 name: Code generation
 description: >-
   Produce a minimal unified diff implementing approved backlog items (or repairing defects) with
   tests. The platform reviews the patch against policy and the approved plan before applying it in an
-  isolated workspace. `scripted` replays fixture patches for sample repositories only.
+  isolated workspace. The agent runs the repository's own tests on its change and corrects what it broke
+  before handing over; acceptance is still decided by QA's independent suite. `scripted` replays fixture patches for sample repositories only.
 category: development
 triggers:
   intents: [implement, repair]
@@ -12,14 +13,14 @@ triggers:
 agents: [developer]
 required_context: [approved_plan, repository]
 postconditions: [patch_policy]
-tools: [repo.read, fixtures.read]
+tools: [repo.read, repo.workspace, fixtures.read]
 strategies: [llm, scripted]
 model:
   task: code_generation
   capabilities: [code, structured_output]
   expected_output_tokens: 6000
-budgets: { max_input_tokens: 30000, max_output_tokens: 8000, max_model_calls: 3 }
-timeout_s: 300
+budgets: { max_input_tokens: 45000, max_output_tokens: 8000, max_model_calls: 3 }
+timeout_s: 900
 retry: { max_attempts: 3, backoff_s: 1 }
 approval_level: none
 evaluation:
@@ -47,6 +48,13 @@ input_schema:
     defects:
       type: array
       items: { type: object, required: [title, expected, actual] }
+    undone:  # an earlier repair that made things worse and was taken back
+      type: object
+      required: [summary, broke]
+      properties:
+        summary: { type: string }
+        diff: { type: string }
+        broke: { type: array, items: { type: string } }
 output_schema:
   type: object
   required: [summary, diff, tests_added, notes]

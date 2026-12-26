@@ -196,7 +196,8 @@ def test_a_repair_that_fails_is_told_why_and_does_not_pile_up_defects(
     service = next(p for p in good if p.endswith("service.py"))
     does_not_parse = {service: "class TaskService(:\n"}
     does_not_import = {service: "from task_service.nowhere import Missing\n" + good[service]}
-    model_server.attempts[:0] = [does_not_parse, does_not_import]  # type: ignore[attr-defined]
+    # Told that its import fails, the model answers the same again, so QA gets to see it.
+    model_server.attempts[:0] = [does_not_parse, does_not_import, does_not_import]  # type: ignore[attr-defined]
     ctx = setup_project(client, project)
     pid = ctx["pid"]
     run_id = start(client, ctx)
@@ -209,8 +210,10 @@ def test_a_repair_that_fails_is_told_why_and_does_not_pile_up_defects(
     assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
     assert r["counters"]["attempt"] == 3
     asked = [user_prompt(b) for b in model_server.requests if "careful software engineer" in system_prompt(b)]
-    assert len(asked) == 4
+    assert len(asked) == 5
     assert f"{service}: line 1: " in asked[1]  # never committed: the model is asked again at once
+    assert "nowhere" in asked[2].split("<test_output>", 1)[1]  # nor is this, before a chance to correct it
+    del asked[2]
     defects = [json.loads(a.split("<defects>\n", 1)[1].split("\n</defects>", 1)[0]) for a in asked]
     assert defects[0] == defects[1] == []
     assert all("No module named 'task_service.nowhere'" in d["actual"] for d in defects[2])
@@ -223,6 +226,74 @@ def test_a_repair_that_fails_is_told_why_and_does_not_pile_up_defects(
     assert {d["status"] for d in found} == {"verified"}
     assert {d["criterion_key"]: d["fixed_in_attempt"] for d in found}["FR-001-AC2"] == 3
     assert {d["fixed_in_attempt"] for d in found if d["criterion_key"] != "FR-001-AC2"} == {2}
+
+
+def _deliver(client: TestClient, project: dict) -> tuple[str, str, dict[str, Any]]:
+    ctx = setup_project(client, project)
+    pid = ctx["pid"]
+    run_id = start(client, ctx)
+    decide(client, pid, pending(client, pid, "reviewer")[0]["id"], "approved", "reviewer")
+    drain()
+    decide(client, pid, pending(client, pid)[0]["id"], "approved", "owner")
+    drain()
+    return pid, run_id, run(client, pid, run_id)
+
+
+def _asked(model_server: FakeOpenAI) -> list[str]:
+    return [user_prompt(b) for b in model_server.requests if "careful software engineer" in system_prompt(b)]
+
+
+def test_the_developer_agent_corrects_what_its_own_tests_catch(
+    client: TestClient, project: dict, model_server: FakeOpenAI
+) -> None:
+    good = model_server.attempts[1]  # type: ignore[attr-defined]
+    service = next(p for p in good if p.endswith("service.py"))
+    breaks = {service: good[service].replace("def list_tasks", "def fetch_tasks")}
+    assert breaks != {service: good[service]}
+    model_server.attempts[:] = [breaks, good]  # type: ignore[attr-defined]
+    _, _, r = _deliver(client, project)
+    assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
+    assert r["counters"].get("attempt", 1) == 1  # one hand-over: nothing broken ever reached QA
+    first, second = _asked(model_server)
+    assert 'path="task_service/models.py"' in first and 'role="read only"' in first
+    assert "<your_last_edit>" not in first
+    assert "def fetch_tasks" in second.split("<your_last_edit>", 1)[1]
+    assert "test_service.py" in second.split("<test_output>", 1)[1]
+
+
+def test_a_repair_that_makes_things_worse_is_undone(
+    client: TestClient, project: dict, model_server: FakeOpenAI
+) -> None:
+    """What the best small model did: nine tests passing, then six, then five."""
+    almost, good = model_server.attempts  # type: ignore[attr-defined]
+    service = next(p for p in good if p.endswith("service.py"))
+    # Titles are no longer checked at all, and the model sticks to that when its own tests object.
+    worse = {service: (SAMPLES / "repositories" / "sample-task-service" / service).read_text()}
+    model_server.attempts[:] = [almost, worse, worse, good]  # type: ignore[attr-defined]
+    pid, run_id, r = _deliver(client, project)
+    assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
+    assert r["counters"]["attempt"] == 3
+    last = _asked(model_server)[-1]
+    # The third attempt starts from the first one's code, knows what was tried, and is asked for one thing.
+    assert "<undone>" in last and "120" in last.split("<files>", 1)[1]
+    defects = json.loads(last.split("<defects>\n", 1)[1].split("\n</defects>", 1)[0])
+    assert len(defects) == 1 and "120" in defects[0]["actual"]
+    assert r["outcome"]["undone"] is None
+
+    changes = client.get(f"/api/v1/projects/{pid}/code-changes?run_id={run_id}", headers=H("reviewer")).json()
+    notes = {c["attempt"]: " ".join(c["coding_agent"]["notes"]) for c in changes}
+    assert "undone: attempt 2 passed" in notes[2] and "undone" not in notes[1] + notes[3]
+    heads = {c["attempt"]: c["head_commit"] for c in changes}
+    (repo,) = client.get(f"/api/v1/projects/{pid}/repositories", headers=H("owner")).json()
+    origin = get_settings().data_dir / "repositories" / repo["id"]
+    log = subprocess.run(
+        ["git", "-c", "safe.directory=*", "log", "--format=%H %s", r["outcome"]["branch"]],
+        cwd=origin,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert all(h in log for h in heads.values()) and "Return to attempt 1" in log  # nothing is lost
 
 
 def test_a_failing_test_for_a_missed_requirement_goes_back_to_the_developer(

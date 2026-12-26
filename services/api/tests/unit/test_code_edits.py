@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from agentic_sdlc.core.errors import ValidationFailed
-from agentic_sdlc.execution.edits import FileEdit, edits_to_diff
+from agentic_sdlc.execution.edits import FileEdit, apply_replacements, edits_to_diff
 from agentic_sdlc.execution.workspace import review_patch
-from agentic_sdlc.skills_impl.delivery import build_code_context, suite_policy
+from agentic_sdlc.skills_impl import code_context
+from agentic_sdlc.skills_impl.delivery import suite_policy
 
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -112,17 +113,56 @@ def test_generated_diffs_go_through_the_same_policy_review() -> None:
 def test_context_keeps_whole_files_only_and_adds_related_tests() -> None:
     files = {
         "pkg/service.py": "x" * 100,
-        "pkg/huge.py": "y" * 50_000,
+        "pkg/huge.py": "y" * 90_000,
         "tests/test_service.py": "def test_s(): ...\n",
         "tests/test_unrelated.py": "def test_u(): ...\n",
     }
-    current, refs, warnings = build_code_context(
-        files.get, sorted(files), ["pkg/service.py", "pkg/huge.py", "pkg/new_module.py"]
+    c = code_context.build(
+        files.get, sorted(files), ["pkg/service.py", "pkg/huge.py", "pkg/new_module.py"], 100_000
     )
-    assert set(current) == {"pkg/service.py", "pkg/new_module.py", "tests/test_service.py"}
-    assert current["pkg/new_module.py"] is None  # to be created
-    assert refs == ["tests/test_service.py"]
-    assert warnings == ["pkg/huge.py is too large to rewrite safely (50000 characters); not editable"]
+    assert set(c.current) == {"pkg/service.py", "pkg/new_module.py", "tests/test_service.py"}
+    assert c.current["pkg/new_module.py"] is None  # to be created
+    assert c.tests == ["tests/test_service.py"]
+    assert c.warnings == ["pkg/huge.py is too large to edit safely (90000 characters); not editable"]
+    assert c.read_only == {}  # not offered to look at either: it is an approved file, not background
+
+
+def test_context_shows_the_code_an_editable_file_calls() -> None:
+    files = {
+        "src/shop/cart.py": "from shop.errors import Bad\nfrom . import money\nimport shop.db.store\n",
+        "src/shop/errors.py": "class Bad(Exception): ...\n",
+        "src/shop/money.py": "def add(): ...\n",
+        "src/shop/db/store.py": "class Store: ...\n",
+        "src/shop/unrelated.py": "z = 1\n",
+        "src/other/far.py": "f = 1\n",
+        "web/a/page.tsx": "import { x } from '../lib/api';\nimport y from './y.js'\n",
+        "web/lib/api.ts": "export const x = 1\n",
+        "web/a/y.ts": "export default 2\n",
+    }
+    c = code_context.build(files.get, sorted(files), ["src/shop/cart.py"])
+    # What it imports comes first, then its neighbours; never the rest of the repository.
+    assert list(c.read_only)[:3] == ["src/shop/errors.py", "src/shop/money.py", "src/shop/db/store.py"]
+    assert set(c.read_only) - set(list(c.read_only)[:3]) == {"src/shop/unrelated.py"}
+    page = code_context.build(files.get, sorted(files), ["web/a/page.tsx"])
+    assert list(page.read_only) == ["web/lib/api.ts", "web/a/y.ts"]
+
+
+def test_context_fits_the_model() -> None:
+    small = code_context.context_chars(16_384, 8_000, 5_000)
+    assert 15_000 < small < 25_000
+    assert code_context.context_chars(1_000_000, 8_000, 5_000) == code_context.MAX_CONTEXT_CHARS
+    assert code_context.context_chars(4_096, 8_000, 5_000) == 0
+    files = {"a.py": "x" * 30_000}
+    c = code_context.build(files.get, ["a.py"], ["a.py"], small)
+    assert c.current == {} and "does not fit in the model's context" in c.warnings[0]
+
+
+def test_replacements_land_once_or_not_at_all() -> None:
+    text = "a = 1\nb = 2\na = 1\n"
+    assert apply_replacements("f.py", text, [{"find": "b = 2", "replace": "b = 3"}]) == text.replace("2", "3")
+    for find, why in (("c = 1", "was not found"), ("a = 1", "occurs 2 times"), ("", "was not found")):
+        with pytest.raises(ValidationFailed, match=why):
+            apply_replacements("f.py", text, [{"find": find, "replace": "x"}])
 
 
 def _suite(content: str) -> dict[str, Any]:
@@ -170,3 +210,27 @@ def test_suite_policy_accepts_tests_that_name_their_criteria() -> None:
 def test_suite_policy_rejects_unsafe_or_untraceable_tests(src: str, problem: str) -> None:
     problems = suite_policy(INPUTS, _suite(src), None)  # type: ignore[arg-type]
     assert any(problem in p for p in problems), problems
+
+
+def test_an_interrupted_push_can_be_repeated(tmp_path: Path) -> None:
+    """A worker that dies between pushing and recording it leaves a commit nobody knows. The retry makes
+    another from the same start, which git refuses to push over the first unless told to."""
+    from agentic_sdlc.execution import workspace as wsmod
+
+    origin = _repo(tmp_path / "origin", {"a.py": "x = 1\n"})
+    start = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=origin, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    heads = []
+    for value in ("2", "3"):
+        ws = wsmod.open_workspace(origin, start)
+        try:
+            diff = edits_to_diff([FileEdit("a.py", "modify", f"x = {value}\n")], {"a.py": "x = 1\n"})
+            heads.append(wsmod.apply_and_commit(ws, diff, "change"))
+            wsmod.push_branch(ws, "agent/abcd1234")
+        finally:
+            ws.cleanup()
+    now = subprocess.run(
+        ["git", "rev-parse", "agent/abcd1234"], cwd=origin, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert now == heads[1] != heads[0]

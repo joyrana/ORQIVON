@@ -1,7 +1,8 @@
 """Turn whole-file edits into a git-format unified diff.
 
 Models are unreliable at writing unified diffs by hand (wrong hunk counts, stale context lines), so
-the LLM coding agent returns complete new file contents and the platform computes the diff. The diff
+the LLM coding agent returns complete new file contents, or find/replace edits for a long file, and the
+platform computes the diff. The diff
 then goes through exactly the same policy review and `git apply --check` as any other patch.
 """
 
@@ -49,6 +50,22 @@ def _file_diff(path: str, old: str | None, new: str | None) -> str:
     # A final line without a newline comes out of difflib unterminated; git marks it explicitly.
     out = [line if line.endswith("\n") else line + "\n" + NO_EOL + "\n" for line in body]
     return "".join(header + out)
+
+
+def apply_replacements(path: str, text: str, replacements: list[dict[str, str]]) -> str:
+    """Apply find/replace edits in order. Each `find` must occur exactly once, so an edit never lands in
+    the wrong place."""
+    for i, r in enumerate(replacements, 1):
+        find = r["find"]
+        count = text.count(find) if find else 0
+        if count != 1:
+            shown = find.strip().split("\n", 1)[0][:80]
+            why = (
+                "was not found; copy it exactly" if not count else f"occurs {count} times; include more lines"
+            )
+            raise ValidationFailed(f"{path}: replacement {i}: the text to find ({shown!r}) {why}")
+        text = text.replace(find, r["replace"])
+    return text
 
 
 def edits_to_diff(edits: list[FileEdit], current: dict[str, str | None]) -> str:

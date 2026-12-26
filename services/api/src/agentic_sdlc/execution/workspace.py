@@ -229,10 +229,22 @@ def apply_and_commit(ws: GitWorkspace, diff: str, message: str) -> str:
     return ws.head()
 
 
+def return_to(ws: GitWorkspace, commit: str, message: str) -> str:
+    """Commit the files of an earlier `commit` on top of the current one. History keeps both."""
+    git(ws.repo, "read-tree", "--reset", "-u", commit)
+    git(ws.repo, "commit", "--quiet", "--no-verify", "--allow-empty", "-m", message)
+    return ws.head()
+
+
 def push_branch(ws: GitWorkspace, branch: str) -> None:
+    """Point the platform's own copy of an agent branch at this work.
+
+    Forced: the work always starts from the last recorded commit, so the only thing that can be replaced
+    is a push whose step was interrupted before it was recorded. Without this, its retry could never push.
+    """
     if not re.match(r"^agent/[a-z0-9-]{4,60}$", branch):
         raise ValidationFailed("agent branches must be under agent/")
-    git(ws.repo, "push", "--quiet", "origin", f"HEAD:refs/heads/{branch}")
+    git(ws.repo, "push", "--quiet", "origin", f"+HEAD:refs/heads/{branch}")
 
 
 def diff_between(origin: Path, base: str, head: str) -> tuple[str, list[str]]:

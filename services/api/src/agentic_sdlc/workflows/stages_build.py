@@ -5,7 +5,8 @@ Evidence rules:
 - The developer's own test run is recorded but never used to decide acceptance.
 - Acceptance is decided by the BA verifier from the QA agent's independent acceptance run for the exact
   commit under review.
-- Defects are created from recorded failures; the repair loop is bounded by `max_repair_attempts`.
+- Defects are created from recorded failures; the repair loop is bounded by `max_repair_attempts`, and a
+  repair that passes fewer tests than an earlier attempt is taken back before the next one.
 """
 
 from __future__ import annotations
@@ -183,6 +184,7 @@ def implement(state: DeliveryState) -> DeliveryState:
                 "defects": [
                     {"title": d.title, "expected": d.expected, "actual": d.actual} for d in open_defects
                 ],
+                **({"undone": run.outcome["undone"]} if run.outcome.get("undone") else {}),
             },
             agent_ctx(
                 db,
@@ -271,7 +273,7 @@ def implement(state: DeliveryState) -> DeliveryState:
         )
         dev = run_suite(origin, head, test_config=repo.test_config)
         _save_test_run(db, run, "developer", attempt, dev.as_dict(), change)
-        run.outcome = {**run.outcome, "head_commit": head, "branch": branch}
+        run.outcome = {**run.outcome, "head_commit": head, "branch": branch, "undone": None}
     return {"outcome": "ok"}
 
 
@@ -467,6 +469,71 @@ def ba_verification(state: DeliveryState) -> DeliveryState:
     return {"outcome": "defects" if failed else "verified"}
 
 
+def _best_acceptance_run(db: Session, run: WorkflowRun) -> TestRun:
+    """The attempt that passed the most of QA's suite, the latest when several did equally well. Every
+    attempt is judged by the same suite, so the counts compare."""
+    runs = db.scalars(select(TestRun).where(TestRun.run_id == run.id, TestRun.suite == "acceptance")).all()
+    return max(runs, key=lambda t: (t.status != "error", int(t.totals.get("passed", 0)), t.attempt))
+
+
+def _return_to_best(
+    db: Session, run: WorkflowRun, best: TestRun, latest: TestRun, change: CodeChange
+) -> None:
+    """Take back a repair that made things worse, so the next one starts from the best code so far.
+
+    The files of the better attempt are committed on top: nothing is lost from the branch's history.
+    """
+    repo = _repo(db, run)
+    origin = local_origin(repo)
+    passed = {c["nodeid"] for c in best.cases if c["outcome"] == "passed"}
+    broke = [
+        f"{c['nodeid']}: {(c.get('message') or c['outcome'])[:400]}"
+        for c in latest.cases
+        if c["outcome"] != "passed" and c["nodeid"] in passed
+    ] or [str(p)[:400] for p in latest.sandbox.get("problems", [])]
+    why = (
+        f"attempt {latest.attempt} passed {latest.totals.get('passed', 0)} acceptance test(s), "
+        f"attempt {best.attempt} passed {best.totals.get('passed', 0)}"
+    )
+    ws = wsmod.open_workspace(origin, run.outcome["head_commit"])
+    try:
+        assert best.commit is not None
+        head = wsmod.return_to(
+            ws, best.commit, f"Return to attempt {best.attempt}\n\nRun: {run.id}\nReason: {why}"
+        )
+        wsmod.push_branch(ws, change.branch)
+        save_branch(db, repo, origin, change.branch, run.outcome["base_commit"])
+    finally:
+        ws.cleanup()
+    info = change.coding_agent
+    change.coding_agent = {**info, "notes": [*info.get("notes", []), f"undone: {why}"]}
+    run.outcome = {
+        **run.outcome,
+        "head_commit": head,
+        "undone": {"summary": change.summary, "diff": change.diff[:8000], "broke": broke[:10]},
+    }
+    details = {"undone_attempt": latest.attempt, "returned_to_attempt": best.attempt, "head": head}
+    audit.record(
+        db,
+        action="code.returned",
+        actor_id=None,
+        actor_type="system",
+        project_id=run.project_id,
+        run_id=run.id,
+        target_type="code_change",
+        target_id=change.id,
+        details=details,
+    )
+    events.emit(
+        db,
+        type="code.returned",
+        project_id=run.project_id,
+        run_id=run.id,
+        payload=details,
+        artifact_refs=[{"type": "code_change", "id": str(change.id)}],
+    )
+
+
 @node("create_defects")
 def create_defects(state: DeliveryState) -> DeliveryState:
     with stage(state["run_id"], "create_defects") as (db, run, budget):
@@ -474,13 +541,19 @@ def create_defects(state: DeliveryState) -> DeliveryState:
         tr = _test_run(db, run, "acceptance", attempt)
         change = _change_for(db, run, attempt)
         assert tr is not None and change is not None
+        best = _best_acceptance_run(db, run)
+        judged = best.attempt
+        if judged != attempt:
+            _return_to_best(db, run, best, tr, change)
+            tr, change = best, _change_for(db, run, judged)
+            assert change is not None
         criteria = {c["key"]: c for c in scope_criteria(db, run)}
         verdicts = db.execute(
             select(VerificationResult, AcceptanceCriterion)
             .join(AcceptanceCriterion, AcceptanceCriterion.id == VerificationResult.acceptance_criterion_id)
             .where(
                 VerificationResult.run_id == run.id,
-                VerificationResult.attempt == attempt,
+                VerificationResult.attempt == judged,
                 VerificationResult.status == "failed",
             )
         ).all()
@@ -503,7 +576,7 @@ def create_defects(state: DeliveryState) -> DeliveryState:
                 "unmapped_failures": unmapped,
                 "commit": tr.commit or "",
                 "command": tr.command,
-                "attempt": attempt,
+                "attempt": judged,
             },
             agent_ctx(db, run, "qa", "create_defects", budget),
         )

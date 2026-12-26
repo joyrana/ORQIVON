@@ -145,6 +145,48 @@ def sandbox_exec(ctx: SkillContext, repository_id: str, commit: str, suite: str)
     ).as_dict()
 
 
+@tool("repo.workspace")
+def repo_workspace(ctx: SkillContext, repository_id: str, commit: str, diff: str) -> dict[str, Any]:
+    """Try a change in a disposable copy: apply it to `commit` and run the repository's own tests.
+
+    Nothing is kept. `problems` lists what fails with the change and did not fail without it. The QA-owned
+    acceptance suite is never part of this, so nothing about it can leak to the developer agent.
+    """
+    import re
+
+    from agentic_sdlc.core.errors import ValidationFailed
+    from agentic_sdlc.execution import workspace as wsmod
+    from agentic_sdlc.execution.test_runner import run_suite
+    from agentic_sdlc.projects.repositories import local_origin
+
+    if not re.match(r"^[0-9a-f]{40}$", commit):
+        raise ValidationFailed("commit must be a full sha")
+    repo = _project_repo(ctx, repository_id)
+    origin = local_origin(repo)
+    ctx.check_deadline()
+    ws = wsmod.open_workspace(origin, commit)
+    try:
+        try:
+            head = wsmod.apply_and_commit(ws, diff, "Trial of a proposed change")
+        except ValidationFailed as exc:
+            return {"status": "error", "problems": [f"the change does not apply: {str(exc)[:300]}"]}
+        after = run_suite(ws.repo, head, test_config=repo.test_config)
+    finally:
+        ws.cleanup()
+    if after.status == "passed" or after.profile in ("none", "invalid"):
+        return {"status": after.status, "problems": []}
+    before = run_suite(origin, commit, test_config=repo.test_config)
+    already = {c["nodeid"] for c in before.cases if c["outcome"] in ("failed", "error")}
+    problems = [
+        f"{c['nodeid']}: {(c.get('message') or c['outcome'])[:600]}"
+        for c in after.cases
+        if c["outcome"] in ("failed", "error") and c["nodeid"] not in already
+    ]
+    if after.status == "error" and before.status != "error":
+        problems = [*after.problems, *problems]
+    return {"status": after.status, "problems": problems[:20]}
+
+
 @tool("security.scan")
 def security_scan(
     ctx: SkillContext, repository_id: str, base_commit: str, head_commit: str
