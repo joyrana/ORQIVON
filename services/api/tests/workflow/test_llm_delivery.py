@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -34,7 +35,7 @@ from agentic_sdlc.models.types import ModelEntry
 from agentic_sdlc.orm import TokenUsage
 from agentic_sdlc.workflows.worker import drain
 from tests.conftest import H
-from tests.model_server import FakeOpenAI, serve, system_prompt, user_prompt
+from tests.model_server import FakeOpenAI, Truncated, serve, system_prompt, user_prompt
 from tests.workflow.helpers import decide, pending, run, setup_project, start
 
 pytestmark = pytest.mark.skipif(
@@ -259,6 +260,66 @@ def test_the_developer_agent_corrects_what_its_own_tests_catch(
     assert "<your_last_edit>" not in first
     assert "def fetch_tasks" in second.split("<your_last_edit>", 1)[1]
     assert "test_service.py" in second.split("<test_output>", 1)[1]
+
+
+def test_an_answer_that_is_cut_off_is_asked_for_again_and_paid_for(
+    client: TestClient, project: dict, model_server: FakeOpenAI
+) -> None:
+    """A small real model never stopped writing. That used to end the run, and to count as free."""
+    good = model_server.attempts[1]  # type: ignore[attr-defined]
+    real, cut = model_server.handler, {"left": 1}
+
+    def handler(body: dict[str, Any]) -> Any:
+        if "careful software engineer" in system_prompt(body) and cut["left"]:
+            cut["left"] -= 1
+            return Truncated()
+        return real(body)
+
+    model_server.handler = handler
+    model_server.attempts[:] = [good]  # type: ignore[attr-defined]
+    _, run_id, r = _deliver(client, project)
+    assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
+    first, second = _asked(model_server)
+    assert "was cut off" in second and "was cut off" not in first
+    limits = [b["max_tokens"] for b in model_server.requests if "careful software" in system_prompt(b)]
+    assert all(4000 < n < 8000 for n in limits)  # by the size of the files, not the most a skill may use
+    with session_scope() as db:
+        mine = db.scalars(select(TokenUsage).where(TokenUsage.run_id == uuid.UUID(run_id))).all()
+        assert max(u.output_tokens for u in mine) == limits[0]
+        assert all(float(u.cost_usd) > 0 for u in mine)
+
+
+def test_a_long_file_is_changed_with_replacements(
+    client: TestClient, project: dict, model_server: FakeOpenAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agentic_sdlc.skills_impl import code_context
+
+    good = model_server.attempts[1]  # type: ignore[attr-defined]
+    service = next(p for p in good if p.endswith("service.py"))
+    monkeypatch.setattr(code_context, "WHOLE_FILE_CHARS", 400)
+    original = (SAMPLES / "repositories" / "sample-task-service" / service).read_text()
+    real, calls = model_server.handler, {"n": 0}
+
+    def handler(body: dict[str, Any]) -> Any:
+        out = real(body)
+        if "careful software engineer" not in system_prompt(body):
+            return out
+        assert f'path="{service}" exists="True" role="editable" edit="replacements"' in user_prompt(body)
+        assert "replacements" in json.dumps(body["response_format"])
+        calls["n"] += 1
+        for e in out["edits"]:
+            if e["path"] == service:
+                e["content"] = None
+                find = original if calls["n"] > 1 else "not in the file"
+                e["replacements"] = [{"find": find, "replace": good[service]}]
+        return out
+
+    model_server.handler = handler
+    model_server.attempts[:] = [good]  # type: ignore[attr-defined]
+    _, _, r = _deliver(client, project)
+    assert r["current_stage"] == "release_staging_gate", r["outcome"].get("escalation")
+    _, second = _asked(model_server)
+    assert "was not found; copy it exactly" in second and "<previous_answer>" in second
 
 
 def test_a_repair_that_makes_things_worse_is_undone(

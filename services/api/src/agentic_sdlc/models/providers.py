@@ -12,7 +12,7 @@ from typing import Any, Protocol
 import httpx
 
 from agentic_sdlc.models.tokens import estimate_messages, estimate_tokens
-from agentic_sdlc.models.types import ModelEntry, ModelError, ModelRequest, ModelResponse
+from agentic_sdlc.models.types import ModelEntry, ModelError, ModelRequest, ModelResponse, ModelTruncated
 
 
 class ModelProvider(Protocol):
@@ -206,7 +206,8 @@ class OpenAICompatibleProvider:
         except (KeyError, IndexError, TypeError) as exc:
             raise ModelError("malformed model response") from exc
         if choice.get("finish_reason") == "length":
-            raise ModelError("model output was truncated at the output token limit", retryable=False)
+            spent = data.get("usage") or {}
+            raise ModelTruncated(spent.get("prompt_tokens"), spent.get("completion_tokens"))
         usage = data.get("usage") or {}
         reported = "prompt_tokens" in usage and "completion_tokens" in usage
         return ModelResponse(
@@ -335,7 +336,7 @@ class AnthropicProvider:
             category = getattr(msg.stop_details, "category", None) if msg.stop_details else None
             raise ModelError(f"model declined the request (refusal: {category})", retryable=False)
         if msg.stop_reason == "max_tokens":
-            raise ModelError("model output was truncated at the output token limit", retryable=False)
+            raise ModelTruncated(msg.usage.input_tokens, msg.usage.output_tokens)
         text = "".join(b.text for b in msg.content if b.type == "text")
         usage = msg.usage
         input_tokens = (

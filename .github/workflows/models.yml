@@ -5,6 +5,12 @@ name: Measure models
 # the measurement itself changes. It reports; it does not gate. See docs/testing/model-results.md.
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        description: What to measure
+        type: choice
+        options: [all, requirements, delivery]
+        default: all
   push:
     paths:
       - .github/workflows/models.yml
@@ -29,6 +35,7 @@ env:
 jobs:
   requirements:
     name: Requirements (${{ matrix.model }})
+    if: inputs.what != 'delivery'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     strategy:
@@ -61,6 +68,7 @@ jobs:
 
   delivery:
     name: Whole delivery (${{ matrix.model }})
+    if: inputs.what != 'requirements'
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     strategy:

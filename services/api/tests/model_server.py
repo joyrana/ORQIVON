@@ -32,6 +32,13 @@ class Reply(Exception):
         self.body = body
 
 
+class Truncated(str):
+    """Return this from a handler: an answer that ran into the output limit."""
+
+    def __new__(cls) -> Truncated:
+        return super().__new__(cls, '{"summary": "and so on and so on')
+
+
 @dataclass
 class FakeOpenAI:
     models: list[str]
@@ -78,6 +85,7 @@ class FakeOpenAI:
             if isinstance(r.body, str):
                 return Response(r.body, status_code=r.status)
             return JSONResponse(r.body, status_code=r.status)
+        cut = isinstance(content, Truncated)
         text = content if isinstance(content, str) else json.dumps(content)
         prompt_chars = sum(len(m.get("content") or "") for m in body["messages"])
         if body.get("stream"):
@@ -91,13 +99,13 @@ class FakeOpenAI:
                     {
                         "index": 0,
                         "message": {"role": "assistant", "content": text},
-                        "finish_reason": self.finish_reason,
+                        "finish_reason": "length" if cut else self.finish_reason,
                     }
                 ],
                 # Deterministic "actual" usage, deliberately different from the chars/4 estimate.
                 "usage": {
                     "prompt_tokens": prompt_chars // 3 + 7,
-                    "completion_tokens": len(text) // 3 + 1,
+                    "completion_tokens": body["max_tokens"] if cut else len(text) // 3 + 1,
                     "total_tokens": prompt_chars // 3 + len(text) // 3 + 8,
                 },
             }

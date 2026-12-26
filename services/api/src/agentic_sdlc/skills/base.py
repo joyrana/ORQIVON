@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from sqlalchemy.orm import Session
 
 from agentic_sdlc.core.errors import BudgetExceeded
-from agentic_sdlc.models.types import Message, ModelError, ModelRequest
+from agentic_sdlc.models.types import Message, ModelError, ModelRequest, ModelTruncated
 
 if TYPE_CHECKING:
     from agentic_sdlc.models.registry import ModelRegistry
@@ -199,6 +199,19 @@ class ModelCall:
         began = time.monotonic()
         try:
             resp = provider.generate(self.entry, request)
+        except ModelTruncated as exc:
+            tin, tout = exc.input_tokens or est_in, exc.output_tokens or out_limit
+            estimated = exc.input_tokens is None or exc.output_tokens is None
+            latency = int((time.monotonic() - began) * 1000)
+            self.on_usage(tin, tout, estimated, self.entry.cost(tin, tout), latency, False, purpose)
+            self.slowest_s = max(self.slowest_s, latency / 1000)
+            raise SkillOutputInvalid(
+                str(exc),
+                errors=[
+                    f"the answer was longer than {out_limit} tokens and was cut off; answer briefly, with "
+                    "nothing beyond what the schema asks for, and do not repeat yourself"
+                ],
+            ) from exc
         except ModelError:
             self.on_usage(est_in, 0, True, 0.0, 0, False, purpose)
             raise

@@ -72,3 +72,12 @@ class ModelError(Exception):
     def __init__(self, message: str, *, retryable: bool = True) -> None:
         super().__init__(message)
         self.retryable = retryable
+
+
+class ModelTruncated(ModelError):
+    """The answer reached the output limit. It was generated, and paid for, in full."""
+
+    def __init__(self, input_tokens: int | None = None, output_tokens: int | None = None) -> None:
+        super().__init__("model output was truncated at the output token limit", retryable=False)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
