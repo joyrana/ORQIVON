@@ -6,6 +6,8 @@ import json
 from collections.abc import Callable
 from typing import Any, ClassVar
 
+from jsonschema import Draft202012Validator
+
 from agentic_sdlc.backlog import planning
 from agentic_sdlc.skills.base import SkillContext, SkillImplementation, SkillOutputInvalid
 
@@ -25,9 +27,14 @@ def coverage(inputs: dict[str, Any], output: dict[str, Any], ctx: SkillContext) 
     crit_keys = {c["key"] for r in inputs["requirements"] for c in r.get("criteria", [])}
     covered = {k for s in output["stories"] for k in s["requirement_keys"]}
     problems = [f"requirement {k} not covered by any story" for k in sorted(req_keys - covered)]
-    problems += [f"unknown requirement key {k}" for k in sorted(covered - req_keys)]
+    problems += [
+        f"unknown requirement key {k}; use only: {', '.join(sorted(req_keys))}"
+        for k in sorted(covered - req_keys)
+    ]
     used_crit = {k for s in output["stories"] for k in s.get("criteria_keys", [])}
     problems += [f"unknown criterion key {k}" for k in sorted(used_crit - crit_keys)]
+    # A criterion that no story carries would never be tested, and nobody would be told.
+    problems += [f"criterion {k} not covered by any story" for k in sorted(crit_keys - used_crit)]
     feature_refs = {f["ref"] for f in output["features"]}
     problems += [
         f"story {s['ref']} references unknown feature {s['feature_ref']}; "
@@ -49,6 +56,32 @@ def acyclic(inputs: dict[str, Any], output: dict[str, Any], ctx: SkillContext) -
         return bad
     result = planning.analyze_dependencies(output["stories"], output["dependencies"])
     return [] if result["valid"] else [f"dependency cycle: {' -> '.join(result['cycle'])}"]
+
+
+def link(output: dict[str, Any], requirements: list[dict[str, Any]]) -> None:
+    """Complete the links in a model's backlog that follow from its other answers.
+
+    With one feature, every story belongs to it. A story's criteria are those of the requirements it covers:
+    keys that do not exist are dropped, and a criterion no story took goes to the first story that covers
+    its requirement. What the model decided (stories, and which requirements each covers) is left alone.
+    """
+    stories = [s for s in output.get("stories") or [] if isinstance(s, dict)]
+    features = output.get("features") or []
+    if len(features) == 1 and isinstance(features[0], dict) and "ref" in features[0]:
+        for s in stories:
+            s["feature_ref"] = features[0]["ref"]
+    owner = {c["key"]: r["key"] for r in requirements for c in r.get("criteria", [])}
+    taken: set[str] = set()
+    for s in stories:
+        covers = s.get("requirement_keys") or []
+        s["criteria_keys"] = [
+            k for k in dict.fromkeys(s.get("criteria_keys") or []) if owner.get(k) in covers
+        ]
+        taken |= set(s["criteria_keys"])
+    for key, requirement in owner.items():
+        story = next((s for s in stories if requirement in (s.get("requirement_keys") or [])), None)
+        if key not in taken and story is not None:
+            story["criteria_keys"].append(key)
 
 
 class BacklogDecomposition(SkillImplementation):
@@ -73,12 +106,8 @@ class BacklogDecomposition(SkillImplementation):
                 + f"Epic title: {json.dumps(inputs['epic_title'])}"
             )
             out = ctx.model.structured(DECOMPOSE_PROMPT, user, ctx.manifest.output_schema)
-            features = out.get("features")
-            if isinstance(features, list) and len(features) == 1 and isinstance(features[0], dict):
-                # With one feature there is only one place a story can belong.
-                for story in out.get("stories") or []:
-                    if isinstance(story, dict) and "ref" in features[0]:
-                        story["feature_ref"] = features[0]["ref"]
+            if Draft202012Validator(ctx.manifest.output_schema).is_valid(out):  # else it goes back as it is
+                link(out, inputs["requirements"])
             return out
         raise SkillOutputInvalid(f"unsupported strategy {strategy}")
 

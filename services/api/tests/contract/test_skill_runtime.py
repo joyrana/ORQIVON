@@ -429,3 +429,29 @@ def test_a_prompt_the_model_cannot_hold_is_refused_not_cut(mock_env, doc_version
     with pytest.raises(ModelError, match="does not fit the context of mock-deterministic") as exc:
         call.structured("system", "x" * 41_000, {"type": "object"})
     assert exc.value.retryable is False and provider.calls == []
+
+
+def test_no_criterion_is_lost_between_the_document_and_the_backlog() -> None:
+    from agentic_sdlc.skills_impl.planning import coverage, link
+
+    requirements = [
+        {"key": "FR-001", "criteria": [{"key": "FR-001-AC1"}, {"key": "FR-001-AC2"}]},
+        {"key": "FR-002", "criteria": [{"key": "FR-002-AC1"}]},
+    ]
+    out = {
+        "features": [{"ref": "F1"}],
+        "stories": [
+            # Invented one, took another requirement's, and forgot two.
+            {"ref": "S1", "requirement_keys": ["FR-001"], "criteria_keys": ["5e68dc05", "FR-002-AC1"]},
+            {"ref": "S2", "requirement_keys": ["FR-001", "FR-002"], "criteria_keys": ["FR-001-AC2"]},
+        ],
+    }
+    assert coverage({"requirements": requirements}, _with_features(out), None)  # type: ignore[arg-type]
+    link(out, requirements)
+    assert [s["criteria_keys"] for s in out["stories"]] == [["FR-001-AC1"], ["FR-001-AC2", "FR-002-AC1"]]
+    assert coverage({"requirements": requirements}, out, None) == []  # type: ignore[arg-type]
+
+
+def _with_features(out: dict[str, Any]) -> dict[str, Any]:
+    stories = [{"feature_ref": "F1", **s} for s in out["stories"]]
+    return {**out, "stories": stories}

@@ -93,6 +93,7 @@ version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/d
 - **A real model gets further.** The developer agent runs the repository's own tests on its change and corrects what it
   broke before handing over. It sees the code its files import. A repair that passes fewer acceptance tests than an
   earlier attempt is undone instead of built upon.
+- An acceptance criterion that a planning model left out of the backlog was never tested, and nothing said so.
 - Files up to 80,000 characters can be changed, with find-and-replace edits above 12,000. The limit was 40,000, and a
   file near it did not fit in an answer.
 - Models that think before they answer no longer use up the answer's limit on it, and OpenAI's reasoning models, which
