@@ -7,6 +7,7 @@ import re
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
@@ -25,6 +26,28 @@ class ModelProvider(Protocol):
 _END_OF_TURN = re.compile(r"(?:\s*<\|(?:im_end|endoftext|eot_id|end)\|>)+\s*$")
 
 
+THINKING_TOKENS = 8192
+
+
+@dataclass
+class _Quirks:
+    """What a served model turned out to need."""
+
+    limit_field: str = "max_tokens"
+    temperature: bool = True
+    thinking_tokens: int = 0
+
+
+def _thought(message: dict[str, Any], usage: dict[str, Any]) -> bool:
+    details = usage.get("completion_tokens_details") or {}
+    return bool(
+        message.get("reasoning")
+        or message.get("reasoning_content")
+        or details.get("reasoning_tokens")
+        or not (message.get("content") or "").strip()  # nothing to show for a whole limit's worth of tokens
+    )
+
+
 class OpenAICompatibleProvider:
     """Chat Completions over HTTP: vLLM, TGI, llama.cpp server, Ollama, Azure OpenAI, OpenRouter, ...
 
@@ -34,6 +57,10 @@ class OpenAICompatibleProvider:
     start in `prompt` mode (schema in the system message, no `response_format`) for servers that
     ignore `response_format`, such as mlx_lm.server. The caller always validates the result: servers
     differ in how strictly they enforce any mode.
+
+    Models that think first need two more things, learned per model from the server's own replies: OpenAI's
+    want `max_completion_tokens` and no `temperature`; and thinking counts towards the output limit, so when
+    it used up the limit the call is repeated once with `THINKING_TOKENS` more, as are all later ones.
 
     With `stream=True` the response is read as server-sent events and the call's time limit is
     enforced across the whole stream. Abandoning a call closes the connection, which makes servers
@@ -63,6 +90,7 @@ class OpenAICompatibleProvider:
         self.client = client or httpx.Client()
         self._served: tuple[float, set[str]] | None = None
         self.schema_mode: str = schema_mode  # json_schema | json_object | prompt
+        self._quirks: dict[str, _Quirks] = {}
 
     def _headers(self) -> dict[str, str]:
         h = dict(self.extra_headers)
@@ -91,12 +119,16 @@ class OpenAICompatibleProvider:
 
     def _body(self, entry: ModelEntry, request: ModelRequest, mode: str) -> dict[str, object]:
         messages = [m.model_dump() for m in request.messages]
+        quirks = self._quirks.setdefault(entry.served_model_name, _Quirks())
         body: dict[str, object] = {
             "model": entry.served_model_name,
             "messages": messages,
-            "max_tokens": min(request.max_output_tokens, entry.max_output_tokens),
-            "temperature": request.temperature,
+            quirks.limit_field: min(
+                request.max_output_tokens + quirks.thinking_tokens, entry.max_output_tokens
+            ),
         }
+        if quirks.temperature:
+            body["temperature"] = request.temperature
         if request.json_schema is None:
             return body
         if mode == "json_schema":
@@ -131,6 +163,7 @@ class OpenAICompatibleProvider:
         deadline = time.monotonic() + timeout_s
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         parts: list[str] = []
+        thinking = False
         finish: str | None = None
         usage: dict[str, Any] = {}
         try:
@@ -157,7 +190,9 @@ class OpenAICompatibleProvider:
                     chunk = json.loads(payload)
                     usage = chunk.get("usage") or usage
                     for choice in chunk.get("choices") or []:
-                        content = (choice.get("delta") or {}).get("content")
+                        delta = choice.get("delta") or {}
+                        content = delta.get("content")
+                        thinking = thinking or bool(delta.get("reasoning") or delta.get("reasoning_content"))
                         if content:
                             parts.append(content)
                         finish = choice.get("finish_reason") or finish
@@ -167,7 +202,7 @@ class OpenAICompatibleProvider:
             raise ModelError(f"model request failed: {exc.__class__.__name__}") from exc
         except ValueError as exc:
             raise ModelError("malformed model response") from exc
-        message = {"content": "".join(parts)}
+        message = {"content": "".join(parts), "reasoning": thinking}
         return 200, "", {"choices": [{"message": message, "finish_reason": finish}], "usage": usage}
 
     def _call(self, body: dict[str, object], timeout_s: float) -> tuple[int, str, dict[str, Any] | None]:
@@ -181,19 +216,43 @@ class OpenAICompatibleProvider:
         except ValueError as exc:
             raise ModelError("malformed model response") from exc
 
-    def generate(self, entry: ModelEntry, request: ModelRequest) -> ModelResponse:
-        start = time.perf_counter()
-        status, error_text, data = self._call(self._body(entry, request, self.schema_mode), request.timeout_s)
-        if (
-            status == 400
-            and request.json_schema is not None
+    def _adapt(self, entry: ModelEntry, request: ModelRequest, error_text: str) -> bool:
+        """Learn from a 400 what this server or model will not take. False when it says nothing new."""
+        quirks = self._quirks[entry.served_model_name]
+        error = error_text[:2000]
+        if quirks.limit_field == "max_tokens" and "max_completion_tokens" in error:
+            quirks.limit_field = "max_completion_tokens"
+        elif quirks.temperature and re.search(r"temperature", error, re.I):
+            quirks.temperature = False
+        elif (
+            request.json_schema is not None
             and self.schema_mode == "json_schema"
-            and re.search(r"response_format|json_schema|guided", error_text[:2000], re.I)
+            and re.search(r"response_format|json_schema|guided", error, re.I)
         ):
             self.schema_mode = "json_object"
+        else:
+            return False
+        return True
+
+    def generate(self, entry: ModelEntry, request: ModelRequest) -> ModelResponse:
+        start = time.perf_counter()
+        wasted_in = wasted_out = 0
+        while True:  # each turn changes something that is changed only once
             status, error_text, data = self._call(
                 self._body(entry, request, self.schema_mode), request.timeout_s
             )
+            if status == 400 and self._adapt(entry, request, error_text):
+                continue
+            quirks = self._quirks[entry.served_model_name]
+            if data and not quirks.thinking_tokens and request.max_output_tokens < entry.max_output_tokens:
+                choice = (data.get("choices") or [{}])[0]
+                usage = data.get("usage") or {}
+                if choice.get("finish_reason") == "length" and _thought(choice.get("message") or {}, usage):
+                    quirks.thinking_tokens = THINKING_TOKENS
+                    wasted_in = int(usage.get("prompt_tokens") or 0)
+                    wasted_out = int(usage.get("completion_tokens") or request.max_output_tokens)
+                    continue
+            break
         if status >= 500 or status == 429:
             raise ModelError(f"model server returned {status}")
         if status in (401, 403):
@@ -207,15 +266,23 @@ class OpenAICompatibleProvider:
             raise ModelError("malformed model response") from exc
         if choice.get("finish_reason") == "length":
             spent = data.get("usage") or {}
-            raise ModelTruncated(spent.get("prompt_tokens"), spent.get("completion_tokens"))
+            tin, tout = spent.get("prompt_tokens"), spent.get("completion_tokens")
+            raise ModelTruncated(
+                None if tin is None else int(tin) + wasted_in,
+                None if tout is None else int(tout) + wasted_out,
+            )
         usage = data.get("usage") or {}
         reported = "prompt_tokens" in usage and "completion_tokens" in usage
         return ModelResponse(
             text=text,
-            input_tokens=int(usage["prompt_tokens"])
-            if reported
-            else estimate_messages([m.content for m in request.messages]),
-            output_tokens=int(usage["completion_tokens"]) if reported else estimate_tokens(text),
+            input_tokens=wasted_in
+            + (
+                int(usage["prompt_tokens"])
+                if reported
+                else estimate_messages([m.content for m in request.messages])
+            ),
+            output_tokens=wasted_out
+            + (int(usage["completion_tokens"]) if reported else estimate_tokens(text)),
             usage_estimated=not reported,
             latency_ms=int((time.perf_counter() - start) * 1000),
             model_ref=entry.ref,

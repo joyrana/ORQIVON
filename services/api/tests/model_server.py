@@ -35,8 +35,8 @@ class Reply(Exception):
 class Truncated(str):
     """Return this from a handler: an answer that ran into the output limit."""
 
-    def __new__(cls) -> Truncated:
-        return super().__new__(cls, '{"summary": "and so on and so on')
+    def __new__(cls, text: str = '{"summary": "and so on and so on') -> Truncated:
+        return super().__new__(cls, text)
 
 
 @dataclass
@@ -89,7 +89,7 @@ class FakeOpenAI:
         text = content if isinstance(content, str) else json.dumps(content)
         prompt_chars = sum(len(m.get("content") or "") for m in body["messages"])
         if body.get("stream"):
-            return StreamingResponse(self._sse(body, text, prompt_chars), media_type="text/event-stream")
+            return StreamingResponse(self._sse(body, text, prompt_chars, cut), media_type="text/event-stream")
         return JSONResponse(
             {
                 "id": f"chatcmpl-{len(self.requests)}",
@@ -111,14 +111,18 @@ class FakeOpenAI:
             }
         )
 
-    def _sse(self, body: dict[str, Any], text: str, prompt_chars: int) -> Iterator[str]:
+    def _sse(self, body: dict[str, Any], text: str, prompt_chars: int, cut: bool) -> Iterator[str]:
         """Server-sent events: the content in 8-character deltas, then finish_reason and usage."""
         for i in range(0, len(text), 8):
             delta = {"choices": [{"index": 0, "delta": {"content": text[i : i + 8]}, "finish_reason": None}]}
             yield f"data: {json.dumps(delta)}\n\n"
-        last: dict[str, Any] = {"choices": [{"index": 0, "delta": {}, "finish_reason": self.finish_reason}]}
+        finish = "length" if cut else self.finish_reason
+        last: dict[str, Any] = {"choices": [{"index": 0, "delta": {}, "finish_reason": finish}]}
         if (body.get("stream_options") or {}).get("include_usage"):
-            last["usage"] = {"prompt_tokens": prompt_chars // 3 + 7, "completion_tokens": len(text) // 3 + 1}
+            last["usage"] = {
+                "prompt_tokens": prompt_chars // 3 + 7,
+                "completion_tokens": body["max_tokens"] if cut else len(text) // 3 + 1,
+            }
         yield f"data: {json.dumps(last)}\n\n"
         yield "data: [DONE]\n\n"
 

@@ -346,3 +346,58 @@ def test_unset_compose_variables_are_ignored(monkeypatch: pytest.MonkeyPatch) ->
     s = Settings()
     assert s.model_endpoint_privacy is None
     assert quick_model(s) is None
+
+
+@pytest.mark.parametrize("private", [True, False])  # streamed, and not
+def test_a_model_that_thinks_first_gets_room_to_answer(named_model: Any, private: bool) -> None:
+    """Thinking counts towards the output limit. gpt-oss spent all of a short one on it and said nothing."""
+    from tests.model_server import Truncated
+
+    asked: list[int] = []
+
+    def handler(body: dict[str, Any]) -> Any:
+        asked.append(body["max_tokens"])
+        return Truncated("") if body["max_tokens"] < 3000 else {"answer": "4"}
+
+    with serve(FakeOpenAI(models=["thinker"], handler=handler)) as fake:
+        registry = named_model(fake.url, model_name="thinker", model_context_window=65536)
+        chosen = registry.get("thinker")
+        provider = registry.provider_for(chosen)
+        assert isinstance(provider, OpenAICompatibleProvider)
+        provider.stream = private
+        ask = request().model_copy(update={"max_output_tokens": 1000})
+        first = provider.generate(chosen, ask)
+        assert first.text == '{"answer": "4"}'
+        assert first.output_tokens > 1000  # the thinking that led nowhere is counted
+        assert provider.generate(chosen, ask).output_tokens < 1000
+    assert asked == [1000, 8192, 8192]  # learned once; never above what the model may write
+
+
+def test_a_model_that_refuses_the_usual_parameters_is_asked_its_way(named_model: Any) -> None:
+    """As OpenAI's reasoning models do."""
+
+    def handler(body: dict[str, Any]) -> dict[str, Any]:
+        if "max_tokens" in body:
+            raise Reply(
+                400,
+                {
+                    "error": {
+                        "message": "Unsupported parameter: 'max_tokens' is not supported with this model. "
+                        "Use 'max_completion_tokens' instead."
+                    }
+                },
+            )
+        if "temperature" in body:
+            raise Reply(400, {"error": {"message": "Unsupported value: 'temperature' does not support 0.0"}})
+        return {"answer": "ok"}
+
+    with serve(FakeOpenAI(models=["reasoner"], handler=handler)) as fake:
+        registry = named_model(fake.url, model_name="reasoner")
+        chosen = registry.get("reasoner")
+        provider = registry.provider_for(chosen)
+        assert provider is not None
+        assert provider.generate(chosen, request()).text == '{"answer": "ok"}'
+        assert len(fake.requests) == 3 and fake.requests[2]["max_completion_tokens"] > 0
+        assert "json_schema" in str(fake.requests[2]["response_format"])  # nothing else was given up
+        provider.generate(chosen, request())
+        assert len(fake.requests) == 4
