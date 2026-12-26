@@ -354,7 +354,10 @@ class CodeGeneration(SkillImplementation):
                     wrong.append(str(exc))
             elif action == "modify" and old is not None and content is not None and _needs_replacements(old):
                 wrong.append(f"{path}: too long to rewrite; leave content null and return replacements")
-            edits.append(FileEdit(path, action, _unwrapped(path, content)))
+            content = _unwrapped(path, content)
+            if content and not content.endswith("\n") and (old is None or old.endswith("\n")):
+                content += "\n"
+            edits.append(FileEdit(path, action, content))
         broken = wrong or [p for e in edits if (p := _syntax_problem(e.path, e.content))]
         if broken:
             raise SkillOutputInvalid(
@@ -368,6 +371,11 @@ class CodeGeneration(SkillImplementation):
             ) from exc
         if not diff:
             raise NothingChanged("model edits change nothing")
+        if _judged_by_tests(inputs.get("defects", [])) and not _changes_code(edits, known):
+            raise NothingChanged(
+                "the repair changes no code",
+                errors=["only tests or spacing changed: the defects are in the code, so change the code"],
+            )
         output = {
             "summary": out["summary"],
             "diff": diff,
@@ -415,6 +423,19 @@ def _where_defined(defects: list[dict[str, Any]], read_only: dict[str, str]) -> 
 
 def _needs_replacements(content: str | None) -> bool:
     return len(content or "") > code_context.WHOLE_FILE_CHARS
+
+
+def _judged_by_tests(defects: list[dict[str, Any]]) -> bool:
+    return bool(defects) and not any(d["title"].startswith("Security:") for d in defects)
+
+
+def _changes_code(edits: list[Any], known: dict[str, str | None]) -> bool:
+    """Whether an edit changes more than tests and spacing."""
+    return any(
+        (e.content or "").split() != (known.get(e.path) or "").split() or e.action == "delete"
+        for e in edits
+        if not _is_test_file(e.path)
+    )
 
 
 def _unwrapped(path: str, content: str | None) -> str | None:

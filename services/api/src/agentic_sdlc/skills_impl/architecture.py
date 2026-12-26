@@ -392,7 +392,9 @@ class ArchitectureDesign(SkillImplementation):
                 out["diagram_mermaid"] = re.sub(
                     r"^\s*```(?:mermaid)?\s*\n(.*?)\n?\s*```\s*$", r"\1", out["diagram_mermaid"], flags=re.S
                 ).strip()
-            if not re.match(r"flowchart|graph|sequenceDiagram", str(out.get("diagram_mermaid") or "")):
+            if not re.match(
+                r"flowchart|graph|(sequence|class|state|er)Diagram", str(out.get("diagram_mermaid") or "")
+            ):
                 # A picture is not worth a rejected design: draw the components it does name.
                 out["diagram_mermaid"] = _component_diagram(out.get("components"))
                 ctx.warnings.append("the model gave no usable diagram; this one lists its components")

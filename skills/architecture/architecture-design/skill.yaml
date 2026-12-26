@@ -80,7 +80,7 @@ output_schema:
     testing_strategy: { type: array, items: { type: string } }
     deployment: { type: array, items: { type: string } }
     open_risks: { type: array, items: { type: string } }
-    diagram_mermaid: { type: string, pattern: "^(flowchart|graph|sequenceDiagram)" }
+    diagram_mermaid: { type: string, pattern: "^(flowchart|graph|(sequence|class|state|er)Diagram)" }
     traceability:
       type: array
       items:
