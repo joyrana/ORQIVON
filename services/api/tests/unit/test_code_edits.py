@@ -230,3 +230,17 @@ def test_an_interrupted_push_can_be_repeated(tmp_path: Path) -> None:
         ["git", "rev-parse", "agent/abcd1234"], cwd=origin, capture_output=True, text=True, check=True
     ).stdout.strip()
     assert now == heads[1] != heads[0]
+
+
+def test_what_a_model_wraps_around_a_file_is_dropped() -> None:
+    from agentic_sdlc.skills_impl.delivery import _unwrapped
+
+    good = "import os\n\n\ndef f() -> None:\n    pass\n"
+    assert _unwrapped("a.py", good) == good
+    assert _unwrapped("a.py", "```python\n" + good + "```") == good
+    assert _unwrapped("a.py", " " + good) == good
+    assert _unwrapped("a.py", "".join(f"    {ln}\n" if ln else "\n" for ln in good.splitlines())) == good
+    assert _unwrapped("a.py", "def f(:\n") == "def f(:\n"  # still wrong, and still refused
+    assert _unwrapped("a.go", "```go\npackage a\n```\n") == "package a\n"
+    assert _unwrapped("README.md", "```sh\nls\n```\n") == "```sh\nls\n```\n"
+    assert _unwrapped("a.py", None) is None

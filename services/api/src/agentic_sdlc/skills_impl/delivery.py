@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import textwrap
 from collections.abc import Callable
 from typing import Any, ClassVar
 
@@ -290,8 +291,9 @@ class CodeGeneration(SkillImplementation):
         assert ctx.model is not None
         long = any(_needs_replacements(c) for c in context.current.values())
         schema = EDITS_SCHEMA if long else WHOLE_FILE_SCHEMA
-        # Only once something has failed: before that, a small model asks for whatever it is shown.
-        may_ask = bool(inputs.get("defects") and context.read_only)
+        # Only when a defect names something defined out of reach. Offered more freely, a small model takes
+        # it as a reason to change nothing.
+        may_ask = bool(_defined_in(_reported(inputs.get("defects", [])), context.read_only))
         if may_ask:
             schema = json.loads(json.dumps(schema))
             schema["required"].append("needs_files")
@@ -316,7 +318,7 @@ class CodeGeneration(SkillImplementation):
         if errors:
             raise SkillOutputInvalid("model edits failed schema validation", errors=errors)
         needs = {n["path"]: n["reason"] for n in out.get("needs_files", []) if n["path"] in context.read_only}
-        if may_ask:  # changing the file anyway asks for it just as clearly
+        if inputs.get("defects"):  # changing the file anyway asks for it just as clearly
             for e in out["edits"]:
                 if e["path"] in context.read_only:
                     needs.setdefault(e["path"], out["summary"])
@@ -352,7 +354,7 @@ class CodeGeneration(SkillImplementation):
                     wrong.append(str(exc))
             elif action == "modify" and old is not None and content is not None and _needs_replacements(old):
                 wrong.append(f"{path}: too long to rewrite; leave content null and return replacements")
-            edits.append(FileEdit(path, action, content))
+            edits.append(FileEdit(path, action, _unwrapped(path, content)))
         broken = wrong or [p for e in edits if (p := _syntax_problem(e.path, e.content))]
         if broken:
             raise SkillOutputInvalid(
@@ -389,11 +391,11 @@ class CodeGeneration(SkillImplementation):
         return found
 
 
-_DEFINES = re.compile(r"\b(?:class|type|interface|struct|enum|record)\s+([A-Za-z_]\w{2,})")
+_DEFINES = re.compile(r"\b(?:class|type|interface|struct|enum|record|def|func|function)\s+([A-Za-z_]\w{2,})")
 
 
 def _defined_in(text: str, read_only: dict[str, str]) -> dict[str, str]:
-    """Types that `text` names and read-only files define: name to path."""
+    """Types and functions that `text` names and read-only files define: name to path."""
     said = set(re.findall(r"[A-Za-z_]\w{2,}", text))
     return {name: p for p, source in read_only.items() for name in _DEFINES.findall(source) if name in said}
 
@@ -413,6 +415,21 @@ def _where_defined(defects: list[dict[str, Any]], read_only: dict[str, str]) -> 
 
 def _needs_replacements(content: str | None) -> bool:
     return len(content or "") > code_context.WHOLE_FILE_CHARS
+
+
+def _unwrapped(path: str, content: str | None) -> str | None:
+    """Drop what small models put around a file: a code fence, or an indent before the first line. Python is
+    touched only when it does not parse as it is and does without the indent."""
+    if content is None or path.endswith((".md", ".markdown")):
+        return content
+    fenced = re.match(r"^\s*```[\w+-]*\n(.*?)\n?```\s*$", content, re.S)
+    if fenced:
+        content = fenced.group(1) + "\n"
+    if _syntax_problem(path, content):
+        for candidate in (content.lstrip(), textwrap.dedent(content)):
+            if not _syntax_problem(path, candidate):
+                return candidate
+    return content
 
 
 def _syntax_problem(path: str, content: str | None) -> str | None:
