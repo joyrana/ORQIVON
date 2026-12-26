@@ -459,4 +459,5 @@ def test_no_model_means_no_generated_suite_and_an_honest_block(
     assert "acceptance_suite" not in r["outcome"]
     assert "no runnable strategy" in r["outcome"]["acceptance_suite_unavailable"]
     assert r["status"] == "escalated" and r["current_stage"] == "release_readiness"
-    assert "must-have criteria verified" in r["outcome"]["escalation"]["reason"]
+    reason = r["outcome"]["escalation"]["reason"]
+    assert "must-have criteria verified" in reason and "FR-001-AC1 has no test" in reason

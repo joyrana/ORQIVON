@@ -50,6 +50,8 @@ from agentic_sdlc.releases.adapters import (
     manifest_of,
 )
 
+NOT_VERIFIED = {"unverifiable": "has no test", "missing": "was not checked", "failed": "fails its test"}
+
 
 def _approved(db: Session, run_id: uuid.UUID, gate: str) -> dict[str, Any]:
     req = approvals.latest_request(db, run_id, gate)
@@ -173,13 +175,11 @@ def evaluate(facts: dict[str, Any]) -> dict[str, Any]:
     musts = [c for c in facts["criteria"] if c["priority"] == "must"]
     others = [c for c in facts["criteria"] if c["priority"] != "must"]
     must_bad = [c for c in musts if c["status"] != "verified"]
+    missing = ", ".join(f"{c['key']} {NOT_VERIFIED.get(c['status'], c['status'])}" for c in must_bad)
     check(
         "must-have criteria verified",
         not must_bad,
-        f"{len(musts) - len(must_bad)}/{len(musts)} verified"
-        + (
-            f"; not verified: {', '.join(c['key'] + '=' + c['status'] for c in must_bad)}" if must_bad else ""
-        ),
+        f"{len(musts) - len(must_bad)}/{len(musts)} verified" + (f"; {missing}" if missing else ""),
     )
     failed_other = [c for c in others if c["status"] == "failed"]
     check(

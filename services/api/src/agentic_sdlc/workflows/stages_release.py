@@ -63,7 +63,12 @@ def release_readiness(state: DeliveryState) -> DeliveryState:
                 db,
                 run,
                 "release_readiness",
-                "release is not eligible: " + "; ".join(release.readiness["blockers"]),
+                "release is not eligible: "
+                + "; ".join(
+                    f"{c['name']} ({c['detail']})"
+                    for c in release.readiness["checks"]
+                    if c["name"] in release.readiness["blockers"]
+                ),
             )
             return {"halt": True}
     return {"outcome": "ok"}
