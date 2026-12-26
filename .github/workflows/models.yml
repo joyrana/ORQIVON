@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: models-${{ github.ref }}
+  group: models-${{ github.ref }}-${{ inputs.what || 'push' }}
   cancel-in-progress: true
 
 env:

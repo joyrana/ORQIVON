@@ -322,7 +322,7 @@ def test_a_long_file_is_changed_with_replacements(
     assert "was not found; copy it exactly" in second and "<previous_answer>" in second
 
 
-@pytest.mark.parametrize("asks", ["by changing it", "never"])
+@pytest.mark.parametrize("asks", ["by changing it", "never", "by changing nothing"])
 def test_a_repair_that_needs_another_file_asks_a_person(
     client: TestClient, project: dict, model_server: FakeOpenAI, monkeypatch: pytest.MonkeyPatch, asks: str
 ) -> None:
@@ -356,7 +356,7 @@ def test_a_repair_that_needs_another_file_asks_a_person(
         "def test_empty() -> None:\n    with pytest.raises(ValidationError):\n"
         '        TaskService().create_task("")\n'
     )
-    between = [good] if asks == "by changing it" else [guess, guess]
+    between = {"by changing it": [good], "never": [guess, guess], "by changing nothing": [partly]}[asks]
     model_server.attempts[:] = [partly, *between, good]  # type: ignore[attr-defined]
 
     pid, run_id, r = _deliver(client, project)

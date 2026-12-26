@@ -380,8 +380,10 @@ class ArchitectureDesign(SkillImplementation):
             return heuristic_design(inputs)
         if strategy == "llm":
             assert ctx.model is not None
+            rest = json.dumps(inputs["requirements"]) + json.dumps(inputs.get("review_feedback", []))
+            room = min(40_000, ctx.model.spare_chars(DESIGN_PROMPT, rest) - 500)
             user = (
-                "<repository>\n" + json.dumps(inputs["repository"])[:40000] + "\n</repository>\n"
+                "<repository>\n" + json.dumps(inputs["repository"])[: max(0, room)] + "\n</repository>\n"
                 "<requirements>\n" + json.dumps(inputs["requirements"]) + "\n</requirements>\n"
                 "<review_feedback>\n" + json.dumps(inputs.get("review_feedback", [])) + "\n</review_feedback>"
             )
@@ -390,8 +392,20 @@ class ArchitectureDesign(SkillImplementation):
                 out["diagram_mermaid"] = re.sub(
                     r"^\s*```(?:mermaid)?\s*\n(.*?)\n?\s*```\s*$", r"\1", out["diagram_mermaid"], flags=re.S
                 ).strip()
+            if not re.match(r"flowchart|graph|sequenceDiagram", str(out.get("diagram_mermaid") or "")):
+                # A picture is not worth a rejected design: draw the components it does name.
+                out["diagram_mermaid"] = _component_diagram(out.get("components"))
+                ctx.warnings.append("the model gave no usable diagram; this one lists its components")
             return out
         raise SkillOutputInvalid(f"unsupported strategy {strategy}")
+
+
+def _component_diagram(components: Any) -> str:
+    named = [c for c in components or [] if isinstance(c, dict) and c.get("name")][:12]
+    label = [re.sub(r'["\[\]{}<>|`]', "'", str(c["name"]))[:60] for c in named] or ["Change"]
+    return "\n".join(
+        ["flowchart LR", "  caller[Caller]", *(f'  caller --> c{i}["{n}"]' for i, n in enumerate(label))]
+    )
 
 
 # --- adr-generation ---------------------------------------------------------------------------------

@@ -123,6 +123,23 @@ def patch_policy(inputs: dict[str, Any], output: dict[str, Any], ctx: SkillConte
     return review.violations
 
 
+class NothingChanged(SkillOutputInvalid):
+    """A valid answer without a change in it."""
+
+
+def _ask_for(types: dict[str, str], why: str, detail: object) -> dict[str, Any]:
+    """Ask a person for the files that define `types` (name to path): the defects fail on them."""
+    names = ", ".join(types)
+    reason = f"the defect is about {names}, defined there, {why}: {detail}"[:500]
+    return {
+        "summary": f"Needs a change to {names}",
+        "diff": "",
+        "needs_files": [{"path": p, "reason": reason} for p in dict.fromkeys(types.values())][:3],
+        "tests_added": [],
+        "notes": [],
+    }
+
+
 class CodeGeneration(SkillImplementation):
     strategies: ClassVar[set[str]] = {"llm", "scripted"}
 
@@ -217,7 +234,14 @@ class CodeGeneration(SkillImplementation):
         )
 
         user += _where_defined(inputs.get("defects", []), context.read_only)
-        best = self._ask(user, inputs, ctx, context, read, set(tree))
+        defects = inputs.get("defects", [])
+        outside = _defined_in(_reported(defects), context.read_only)  # what they are about, out of reach
+        try:
+            best = self._ask(user, inputs, ctx, context, read, set(tree))
+        except NothingChanged as exc:
+            if not outside:
+                raise
+            return _ask_for(outside, "and the agent found nothing to change in the approved files", exc)
         if best.get("needs_files"):
             return best
         problems = self._own_tests(best["diff"], inputs, ctx)
@@ -241,24 +265,11 @@ class CodeGeneration(SkillImplementation):
             if len(left) >= len(problems) and left:
                 break  # no better: keep what there is and let QA's suite judge it
             best, problems = candidate, left
-        if problems and inputs.get("defects"):
-            # The repair still breaks on a type that the defects are about and that lives outside the approved
-            # files. Weaker models work around that for ever rather than ask, so ask for them.
-            stuck = _defined_in(_reported(inputs["defects"]), context.read_only)
-            stuck = {
-                n: p for n, p in stuck.items() if n in _defined_in(" ".join(problems), context.read_only)
-            }
-            if stuck:
-                why = f"the defect and the attempted repair both fail on {', '.join(stuck)}, defined there: "
-                return {
-                    **best,
-                    "diff": "",
-                    "tests_added": [],
-                    "needs_files": [
-                        {"path": p, "reason": (why + problems[0])[:500]}
-                        for p in dict.fromkeys(stuck.values())
-                    ],
-                }
+        if problems and outside:
+            # Weaker models work around this for ever rather than ask, so ask for them.
+            still = _defined_in(" ".join(problems), {p: context.read_only[p] for p in outside.values()})
+            if still:
+                return _ask_for(still, "and so does the attempted repair", problems[0])
         if rounds:
             state = f"{len(problems)} still failing" if problems else "all passing"
             best["notes"].append(f"checked against the repository's own tests, corrected {rounds}x: {state}")
@@ -354,7 +365,7 @@ class CodeGeneration(SkillImplementation):
                 "model edits are inconsistent with the repository", errors=[str(exc)]
             ) from exc
         if not diff:
-            raise SkillOutputInvalid("model edits change nothing")
+            raise NothingChanged("model edits change nothing")
         output = {
             "summary": out["summary"],
             "diff": diff,

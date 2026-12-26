@@ -195,6 +195,8 @@ class ModelCall:
             json_schema=schema,
             max_output_tokens=out_limit,
             timeout_s=self.timeout_s,
+            # At 0 a model shown its rejected answer tends to give it again, word for word.
+            temperature=0.3 if self.feedback else 0.0,
         )
         began = time.monotonic()
         try:
