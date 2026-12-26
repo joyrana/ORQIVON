@@ -169,11 +169,7 @@ class CodeGeneration(SkillImplementation):
             + ("\n..." if len(tree) > len(shown_tree) else "")
             + "\n</tree>\n"
         )
-        room = code_context.context_chars(
-            ctx.model.entry.context_window,
-            min(ctx.model.max_output_tokens, ctx.model.entry.max_output_tokens),
-            len(CODE_PROMPT) + len(task) + 1000,
-        )
+        room = ctx.model.spare_chars(CODE_PROMPT, task) - 1000
         context = code_context.build(read, tree, inputs["plan_files"], room)
         ctx.warnings.extend(context.warnings)
         editable = [p for p in inputs["plan_files"] if p in context.current]
@@ -199,9 +195,11 @@ class CodeGeneration(SkillImplementation):
         rounds = 0
         while problems and rounds < MAX_SELF_REPAIRS and ctx.time_for_another_call():
             rounds += 1
+            output = "\n".join(problems[:10])
+            shown = min(12_000, ctx.model.spare_chars(CODE_PROMPT, user, output))
             retry = (
-                f"{user}\n<your_last_edit>\n{best['diff'][:12_000]}\n</your_last_edit>\n"
-                "<test_output>\n" + "\n".join(problems[:10]) + "\n</test_output>"
+                f"{user}\n<your_last_edit>\n{best['diff'][:shown]}\n</your_last_edit>\n"
+                f"<test_output>\n{output}\n</test_output>"
             )
             try:
                 candidate = self._ask(retry, inputs, ctx, context, read, set(tree))
@@ -465,19 +463,15 @@ class AcceptanceTestGeneration(SkillImplementation):
             except Exception:
                 return None
 
-        entry = ctx.model.entry
-        room = code_context.context_chars(
-            entry.context_window,
-            min(ctx.model.max_output_tokens, entry.max_output_tokens),
-            len(ACCEPTANCE_PROMPT) + len(json.dumps(inputs)) + sum(map(len, tree[:MAX_TREE_ENTRIES])) + 4000,
-        )
+        listed = "\n".join(tree[:MAX_TREE_ENTRIES])
+        room = ctx.model.spare_chars(ACCEPTANCE_PROMPT, json.dumps(inputs), listed) - 4000
         context = code_context.build(read, tree, inputs["plan_files"], room)
         ctx.warnings.extend(context.warnings)
         user = (
             "<test_profile>\n" + json.dumps(_profile_for_prompt(inputs), indent=1) + "\n</test_profile>\n"
             "<criteria>\n" + json.dumps(inputs["criteria"], indent=1) + "\n</criteria>\n"
             "<approach>\n" + inputs.get("approach", "") + "\n</approach>\n"
-            "<tree>\n" + "\n".join(tree[:MAX_TREE_ENTRIES]) + "\n</tree>\n"
+            "<tree>\n" + listed + "\n</tree>\n"
             "<files>\n"
             + "".join(
                 _file_block(p, c, "reference test" if p in context.tests else "source")

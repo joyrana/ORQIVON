@@ -147,13 +147,9 @@ def test_context_shows_the_code_an_editable_file_calls() -> None:
     assert list(page.read_only) == ["web/lib/api.ts", "web/a/y.ts"]
 
 
-def test_context_fits_the_model() -> None:
-    small = code_context.context_chars(16_384, 8_000, 5_000)
-    assert 15_000 < small < 25_000
-    assert code_context.context_chars(1_000_000, 8_000, 5_000) == code_context.MAX_CONTEXT_CHARS
-    assert code_context.context_chars(4_096, 8_000, 5_000) == 0
+def test_context_leaves_out_what_does_not_fit_the_model() -> None:
     files = {"a.py": "x" * 30_000}
-    c = code_context.build(files.get, ["a.py"], ["a.py"], small)
+    c = code_context.build(files.get, ["a.py"], ["a.py"], 20_000)
     assert c.current == {} and "does not fit in the model's context" in c.warnings[0]
 
 

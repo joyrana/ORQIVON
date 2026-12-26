@@ -17,7 +17,6 @@ Read = Callable[[str], str | None]
 WHOLE_FILE_CHARS = 12_000  # up to here a model returns the whole file; above, replacements
 MAX_FILE_CHARS = 80_000
 MAX_CONTEXT_CHARS = 120_000
-CHARS_PER_TOKEN = 3.0  # below the usual 4 for code, so that an estimate errs on the side of fitting
 MAX_READ_ONLY = 8
 
 _JS = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
@@ -86,14 +85,9 @@ def imported_files(path: str, source: str, files: set[str]) -> list[str]:
     return [p for p in dict.fromkeys(found) if p != path]
 
 
-def context_chars(context_window: int, max_output_tokens: int, overhead_chars: int) -> int:
-    """Room for files in a model's context, after its answer and the rest of the prompt."""
-    room = int((context_window - max_output_tokens) * CHARS_PER_TOKEN) - overhead_chars
-    return max(0, min(MAX_CONTEXT_CHARS, room))
-
-
 def build(read: Read, tree: list[str], plan_files: list[str], budget: int = MAX_CONTEXT_CHARS) -> CodeContext:
     out = CodeContext()
+    budget = min(budget, MAX_CONTEXT_CHARS)
     files = set(tree)
     for path in plan_files:
         content = read(path) if path in files else None

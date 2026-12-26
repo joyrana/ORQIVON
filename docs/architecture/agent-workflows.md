@@ -11,7 +11,7 @@ satisfy an approval policy: approval requires a human principal with the gate's 
 | Business Analyst | `brd-analysis`, `transcript-analysis`, `acceptance-criteria-generation` | `documents.read` |
 | Planner | `backlog-decomposition`, `effort-estimation`, `dependency-analysis` | `requirements.read`, `models.estimate` |
 | Architect | `repository-exploration`, `architecture-design`, `adr-generation` | `repo.read` |
-| Developer | `code-generation` | `repo.workspace`, `sandbox.exec` |
+| Developer | `code-generation` | `repo.read`, `repo.workspace` |
 | BA Verifier | `acceptance-verification` | `requirements.read`, `evidence.read` |
 | QA | `regression-testing`, `bug-triage` | `sandbox.exec`, `evidence.read` |
 | Shipping | `release-readiness`, `deployment-validation` | `release.read`, `deploy.staging` |
@@ -52,6 +52,21 @@ stateDiagram-v2
   escalated --> [*]
   cancelled --> [*]
 ```
+
+### How code gets better between attempts
+
+1. **The developer agent checks itself.** It is shown the approved files, the code they import and the tests
+   next to them. Its change is tried in a disposable copy with the repository's own tests; if it breaks one,
+   the agent sees the output and may correct itself up to twice before handing over.
+2. **QA decides.** Acceptance rests on the independent suite, which the developer agent never sees. Failures
+   go back as defects.
+3. **A repair that makes things worse is undone.** When an attempt passes fewer acceptance tests than an
+   earlier one, the earlier files are committed on top and the next attempt starts there, knowing what was
+   tried. Nothing is removed from the branch's history. The **Implementation** page notes it.
+
+Files up to 12,000 characters are rewritten whole. Longer ones, up to 80,000, are changed with
+find-and-replace edits that must match exactly once. Beyond that, or beyond what the model's context holds, a
+file is not editable and the run says so.
 
 ### Gates
 

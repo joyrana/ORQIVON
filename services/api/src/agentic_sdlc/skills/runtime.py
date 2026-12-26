@@ -184,6 +184,7 @@ class SkillRuntime:
         attempts = 0
         last_error: Exception | None = None
         prev_errors: list[str] | None = None
+        rejected: str | None = None
         with span(
             "skill.execute", skill=manifest.ref, agent=ctx.agent, strategy=run.strategy, run_id=ctx.run_id
         ):
@@ -244,6 +245,7 @@ class SkillRuntime:
                         max_output_tokens=manifest.budgets.max_output_tokens,
                         timeout_s=float(timeout_s),
                         feedback=prev_errors or [],
+                        rejected=rejected,
                     )
                     if entry
                     else None
@@ -295,6 +297,7 @@ class SkillRuntime:
                     if errs and errs == prev_errors:
                         break
                     prev_errors = errs
+                    rejected = model_call.last_answer if model_call else None
                     if manifest.retry.backoff_s and attempts < manifest.retry.max_attempts:
                         time.sleep(min(manifest.retry.backoff_s * attempts, 5))
                     continue

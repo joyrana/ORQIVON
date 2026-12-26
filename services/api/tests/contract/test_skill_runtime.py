@@ -345,3 +345,87 @@ def test_a_model_skill_must_define_the_fields_it_requires() -> None:
     del manifest["output_schema"]["properties"]["traceability"]["items"]["properties"]["approach"]
     with pytest.raises(ValidationError, match=r"does not define: \$\.traceability\.items\.approach"):
         SkillManifest.model_validate(manifest)
+
+
+def _backlog(feature_ref: str, *features: str) -> str:
+    return json.dumps(
+        {
+            "epic": {"title": "Titles", "description": ""},
+            "features": [{"ref": f, "title": f, "description": ""} for f in features],
+            "stories": [
+                {
+                    "ref": "S1",
+                    "kind": "story",
+                    "title": "Reject long titles",
+                    "description": "",
+                    "feature_ref": feature_ref,
+                    "requirement_keys": ["FR-001"],
+                    "criteria_keys": [],
+                    "priority": 1,
+                    "labels": [],
+                }
+            ],
+            "dependencies": [],
+        }
+    )
+
+
+def _plan(models: ModelRegistry, project_id: uuid.UUID, title: str = "Reject long titles") -> Any:
+    entry = models.get("mock-deterministic")
+    entry.tasks = [*entry.tasks, "planning"]
+    with session_scope() as db:
+        ctx = ExecutionContext(db=db, project_id=project_id, agent="planner", model_registry=models)
+        requirement = {
+            "key": "FR-001",
+            "kind": "functional",
+            "title": title,
+            "statement": "s",
+            "priority": "must",
+            "criteria": [],
+        }
+        return SkillRuntime(models=models).execute(
+            "backlog-decomposition",
+            {"requirements": [requirement], "epic_title": "Titles", "project_name": "p"},
+            ctx,
+        )
+
+
+def test_a_retry_shows_the_model_its_own_answer_and_what_would_be_valid(mock_env, doc_version) -> None:  # type: ignore[no-untyped-def]
+    provider, models = mock_env
+    wrong = _backlog("FR-001", "F1", "F2")
+    provider.script(wrong, _backlog("F1", "F1", "F2"))
+    result = _plan(models, doc_version[0])
+    assert result.attempts == 2
+    first, second = (c.messages[1].content for c in provider.calls)
+    assert "<previous_answer>" not in first
+    assert wrong in second.split("<previous_answer>", 1)[1]
+    assert "feature_ref must be one of: F1, F2" in second
+
+
+def test_with_one_feature_a_story_can_only_belong_to_it(mock_env, doc_version) -> None:  # type: ignore[no-untyped-def]
+    """A small real model named the requirement instead, three times over."""
+    provider, models = mock_env
+    provider.script(_backlog("FR-001", "F1"))
+    result = _plan(models, doc_version[0])
+    assert result.attempts == 1 and result.output["stories"][0]["feature_ref"] == "F1"
+
+
+def test_a_prompt_the_model_cannot_hold_is_refused_not_cut(mock_env, doc_version) -> None:  # type: ignore[no-untyped-def]
+    provider, models = mock_env
+    entry = models.get("mock-deterministic")
+    entry.context_window, entry.max_output_tokens = 10_000, 1_000
+    provider.script(_backlog("F1", "F1"))
+    from agentic_sdlc.skills.base import ModelCall
+
+    call = ModelCall(
+        entry=entry,
+        registry=models,
+        on_usage=lambda *a: None,
+        budget=None,
+        max_output_tokens=1_000,
+        timeout_s=5,
+    )
+    assert call.spare_chars("x" * 1000) == 26_000
+    with pytest.raises(ModelError, match="does not fit the context of mock-deterministic") as exc:
+        call.structured("system", "x" * 41_000, {"type": "object"})
+    assert exc.value.retryable is False and provider.calls == []

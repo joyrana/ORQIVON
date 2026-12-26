@@ -123,9 +123,15 @@ def _json_text(text: str) -> str:
     return m.group("body") if m else text.strip()
 
 
-def retry_note(problems: list[str]) -> str:
+MAX_SHOWN_ANSWER = 12_000  # characters; a longer rejected answer is described only by its problems
+
+
+def retry_note(problems: list[str], answer: str | None = None) -> str:
     shown = "\n".join(f"- {p[:300]}" for p in problems[:20])
-    return (
+    seen = ""
+    if answer and len(answer) <= MAX_SHOWN_ANSWER:
+        seen = f"\n\n<previous_answer>\n{answer}\n</previous_answer>"
+    return seen + (
         "\n\nYour previous answer was rejected for these reasons. Return a corrected, complete answer:\n"
         + shown
     )
@@ -144,7 +150,15 @@ class ModelCall:
     timeout_s: float
     # Why the previous attempt was rejected; shown to the model with its next request.
     feedback: list[str] = field(default_factory=list)
+    rejected: str | None = None  # that answer, so that the model corrects it instead of starting over
+    last_answer: str | None = None
     slowest_s: float = 0.0
+
+    def spare_chars(self, *prompt: str) -> int:
+        """Characters that still fit in the model's context after `prompt` and the answer."""
+        out = min(self.max_output_tokens, self.entry.max_output_tokens)
+        # 3 characters a token, not the usual 4: code is denser, and running over is silent.
+        return max(0, (self.entry.context_window - out) * 3 - sum(map(len, prompt)))
 
     def structured(
         self,
@@ -157,12 +171,20 @@ class ModelCall:
     ) -> dict[str, Any]:
         """One model call. `purpose` ("execution"/"retry") labels its usage, by default the attempt's;
         `max_output_tokens` lowers (never raises) the skill's output limit for this call."""
-        if self.feedback:
-            user += retry_note(self.feedback)
         out_limit = min(self.max_output_tokens, max_output_tokens or self.max_output_tokens)
         from agentic_sdlc.models.tokens import estimate_messages
 
+        if self.feedback:
+            fits = len(self.rejected or "") <= self.spare_chars(system, user)
+            user += retry_note(self.feedback, self.rejected if fits else None)
         est_in = estimate_messages([system, user])
+        if est_in > self.entry.context_window:
+            # A server given too much drops the start of the prompt without saying so: the instructions.
+            raise ModelError(
+                f"the request (about {est_in} tokens) does not fit the context of {self.entry.model_id} "
+                f"({self.entry.context_window} tokens)",
+                retryable=False,
+            )
         if self.budget:
             self.budget.check_model_call(est_in + out_limit, self.entry.cost(est_in, out_limit))
         provider = self.registry.provider_for(self.entry)
@@ -185,6 +207,7 @@ class ModelCall:
         self.on_usage(
             resp.input_tokens, resp.output_tokens, resp.usage_estimated, cost, resp.latency_ms, True, purpose
         )
+        self.last_answer = resp.text
         try:
             parsed = json.loads(_json_text(resp.text))
         except json.JSONDecodeError as exc:
