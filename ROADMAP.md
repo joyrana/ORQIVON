@@ -4,7 +4,7 @@ Where ORQIVON is going. Order shows priority, not dates; open an issue to argue 
 
 ## Now
 - First tagged release (0.2.0) with public images and chart
-- Larger models measured, on a GPU or a hosted endpoint. Small ones are
+- Models measured on a real, larger repository. On the sample they are
   [measured already](docs/testing/model-results.md)
 - A second [maintainer](MAINTAINERS.md)
 

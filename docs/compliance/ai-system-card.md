@@ -33,8 +33,9 @@ Every result shows how it was made: by a model (and which one), by rules, or by 
 
 ## Known limits
 
-- **Only small open models have been measured** ([results](../testing/model-results.md)). They missed 6% to 17%
-  of requirements and none finished a delivery without a person. The scores in the validation report come from
+- **Models have been measured only on a small sample** ([results](../testing/model-results.md)). One, gpt-oss-20b,
+  finished it in all three runs. Smaller ones usually stopped for a person and missed 3% to 17% of requirements. The
+  scores in the validation report come from
   rule-based strategies and scripted samples. Measure your own model before you rely on it.
 - Agents can misread documents, miss requirements and write code that passes its tests but is wrong.
 - Extraction and the built-in language rules are designed for English.

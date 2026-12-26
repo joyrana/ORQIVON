@@ -107,8 +107,8 @@ These run in GitHub Actions every week and when the code behind them changes
 
 ## Not verified here
 
-- **A large model.** Small open models are [measured on CI runners](testing/model-results.md). Nothing larger
-  has been, and no model has been measured on a repository other than the sample.
+- **A model on real work.** Open models up to 20B are [measured on CI runners](testing/model-results.md), all on the
+  sample repository. No hosted model has been measured, and no other repository.
 - **Some third-party services.** Git hosts, CI/CD systems, Jira, Azure DevOps, Confluence, Slack, Teams and
   AWS KMS are tested against fakes that follow their documented APIs, and need one check against the real
   service. Fakes miss things: both ways we wrote to TrustGraph were wrong although every simulated test passed,

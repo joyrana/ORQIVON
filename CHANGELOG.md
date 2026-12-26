@@ -9,8 +9,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 The first published release.
 
-**Before you rely on it:** only small open models have been measured, and none finished a delivery without a
-person ([results](https://github.com/joyrana/ORQIVON/blob/main/docs/testing/model-results.md)). There has been no
+**Before you rely on it:** models have been measured only on a small sample repository. gpt-oss-20b finished it in all
+three runs; smaller models usually stopped for a person
+([results](https://github.com/joyrana/ORQIVON/blob/main/docs/testing/model-results.md)). There has been no
 independent penetration test. Git hosts, deployment pipelines and the work-tool connections have only been
 tested against stand-ins. TrustGraph is tested against 3.2.1, which its makers still mark as a development
 version. See the [AI system card](https://github.com/joyrana/ORQIVON/blob/main/docs/compliance/ai-system-card.md) and

@@ -68,7 +68,7 @@ if [ -n "$MODEL" ]; then
   echo "Create a project, register the sample repository in Settings, and upload"
   echo "samples/documents/task-title-validation-brd.docx under Sources."
 else
-  echo "The sample's code changes are scripted, and labelled so. To see a model work: ./try.sh --model qwen2.5-coder:7b"
+  echo "The sample's code changes are scripted, and labelled so. To see a model work: ./try.sh --model gpt-oss:20b"
 fi
 echo "Stop it with ./try.sh --stop"
 if [ -t 1 ]; then

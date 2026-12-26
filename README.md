@@ -39,7 +39,8 @@ demo person to sign in. The first start takes a few minutes.
 To see a real model do the work, with [Ollama](https://ollama.com/download) installed:
 
 ```bash
-./try.sh --model qwen2.5-coder:7b
+./try.sh --model gpt-oss:20b          # finished the sample in our tests; the model alone takes about 13 GB of memory
+./try.sh --model qwen2.5-coder:7b     # smaller; will probably stop and ask for you
 ```
 
 `./try.sh --stop` stops it, and `./try.sh --reset` deletes everything it stored.
@@ -112,9 +113,9 @@ Check it with `docker compose exec api agentic-sdlc models check`. Several model
 
 For evaluation and pilots with people reviewing the result, yes. For work you depend on, not yet:
 
-- **Small open models cannot finish a delivery alone.** In our [measurements](docs/testing/model-results.md)
-  they found 83% to 94% of requirements, but stopped for a person while coding. Larger models are not
-  measured yet.
+- **Models are proven only on a small sample.** In our [measurements](docs/testing/model-results.md), gpt-oss-20b
+  finished the sample delivery in all three runs, without a GPU. Smaller models usually stopped for a person.
+  Nobody has measured a large repository yet.
 - **The sample delivery's code changes are scripted,** so that it works without a model. Everything around
   them is real, and each result is labelled with what produced it.
 - **No independent penetration test yet,** and Git hosts, pipelines and work tools have been tested only
