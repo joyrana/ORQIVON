@@ -48,7 +48,7 @@ dev = [
   "ruff>=0.15",
   "mypy>=1.18",
   "types-PyYAML",
-  "moto[s3,kms]>=5",
+  "moto[s3,kms]>=5.2.7",
   "kubernetes-validate>=1.33",  # make helm-check
   "debugpy>=1.8",               # ./dev.sh --debug
 ]

@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -71,7 +71,7 @@ requires-dist = [
     { name = "langchain-core", specifier = ">=1.0,<2" },
     { name = "langgraph", specifier = ">=1.2,<2" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.1,<4" },
-    { name = "moto", extras = ["s3", "kms"], marker = "extra == 'dev'", specifier = ">=5" },
+    { name = "moto", extras = ["s3", "kms"], marker = "extra == 'dev'", specifier = ">=5.2.7" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.18" },
     { name = "opentelemetry-api", specifier = ">=1.40,<2" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.40,<2" },
