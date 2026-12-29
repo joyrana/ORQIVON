@@ -93,6 +93,25 @@ React workspace on top. Agents use versioned [skills](docs/skills/authoring.md) 
 outputs, and only the tools both the agent and the skill allow. See
 [how it works in detail](docs/architecture/how-it-works.md) and the [threat model](docs/security/threat-model.md).
 
+## AI safety, evaluations and guardrails
+
+Agents hold no approval, deployment or permission rights, so even a fooled model can only propose. Each row links to the [threat model](docs/security/threat-model.md).
+
+| Practice | How it's done | Threat model |
+|---|---|---|
+| **Human gates** | Design and release need a person holding the gate role; approvals bind to the artifact's content hash, and a changed artifact makes the approval stale | T2, T3, T12 |
+| **Prompt injection in documents** | Documents reach models only in delimited data sections and never set policy. Passages addressed to an AI are removed before a model sees them and put to a reviewer. Detection uses patterns that see through look-alike letters, zero-width characters, letter spacing and base64, in English and eight other languages, plus an optional hosted classifier, and every extracted item must quote text at its cited location | T5, T29 |
+| **Knowledge-graph answers as data** | TrustGraph GraphRAG answers go back to agents marked `untrusted`, and are screened by the same detector, with an `injection_warning` when they read like instructions (or when the classifier is down) | T5 |
+| **Sandboxed code** | Generated code runs without network, in its own PID namespace and root filesystem, as non-root, with no capabilities, a scrubbed environment and CPU, memory, file and time limits | T7, T8, T18 |
+| **Tests can't be gamed** | The patch policy rejects deleted tests and new skip, xfail or focus markers in five languages; QA writes acceptance tests from the criteria before any code exists, and the developer agent never sees them | T19 |
+| **Security gate** | Secrets, injectable code and vulnerable dependencies introduced by a change block it and return as defects; a release needs a passing scan of the exact commit | T26, T27 |
+| **Secrets and privacy** | Redaction on logs and tool arguments, secrets never in prompts or the sandbox; `MODEL_PRIVACY_POLICY=self_hosted_only` by default, so projects can narrow but not widen where content goes | T10, T23 |
+| **Budgets** | Bounded repair and revision loops; per-run token, cost, call and time budgets; per-token API rate limits | T13 |
+
+**Evaluations** (`python -m agentic_sdlc.evals.run --all`, [strategy](docs/testing/evaluation-strategy.md)). Seven hand-labelled suites in `evals/` run in CI against pinned baselines in [`evals/baselines.json`](evals/baselines.json), where safety metrics are pinned at their only acceptable value: prompt injection (78 cases, recall 1.0, false positives 0.0), requirements extraction (including injection and contradiction recall), patch policy, release policy (0 unsafe releases), secret redaction, planning, and security scanning. `make evals-live MODEL=<id>` runs the requirements set through a real model; results are in [model results](docs/testing/model-results.md).
+
+**Known limits:** reworded instructions can get past the patterns, which is why agents hold no rights and people approve every gate. There has been no independent penetration test yet.
+
 ## Use your own model
 
 Any OpenAI-compatible server works: vLLM, Ollama, llama.cpp, Azure OpenAI, OpenRouter and others. Put this in
