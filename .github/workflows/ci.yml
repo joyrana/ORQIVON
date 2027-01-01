@@ -308,7 +308,7 @@ jobs:
         run: pip install pyyaml kubernetes-validate
       - name: Render with the bundled renderer, validate schemas and policy
         run: python scripts/helm_check.py
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
       - name: helm lint
         run: helm lint infrastructure/helm/agentic-sdlc --strict
       - name: Render with helm itself, validate schemas and policy
