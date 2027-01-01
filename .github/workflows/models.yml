@@ -40,7 +40,7 @@ jobs:
           - { model: qwen2.5-coder-7b, serve: "qwen2.5-coder:7b" }
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: scripts/sync-python.sh
@@ -78,7 +78,7 @@ jobs:
       DATA_DIR: /var/tmp/asw-models-data
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - run: |
